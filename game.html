@@ -401,6 +401,15 @@
         /* 冷蔵庫＆図鑑 */
         .category-title { font-size: 13px; font-weight: bold; color: #420000; letter-spacing: 0.08em; text-transform: uppercase; margin: 0; }
         .fridge-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 15px; }
+        /* 冷蔵庫の子タブ／並び順ボタン／並び順・絞り込みポップ */
+        .fridge-subtab { flex: 1; padding: 8px 4px; font-size: 13px; font-weight: bold; color: #420000; background: #f5e9c8; border: 1px solid #b88742; border-radius: 6px; cursor: pointer; margin: 0; width: auto; }
+        .fridge-subtab.active { background: #b88742; color: #fff; }
+        .fridge-sortbtn { font-size: 12px; padding: 5px 10px; border-radius: 6px; border: 1px solid #b88742; color: #420000; background: #f5e9c8; font-weight: bold; cursor: pointer; margin: 0; width: auto; }
+        .fridge-sortbtn.filtered { background: #fff1d6; border-color: #d35400; color: #d35400; }
+        .fp-sec { font-weight: bold; font-size: 13px; margin: 10px 0 4px; color: #420000; text-align: left; }
+        .fp-opt { display: flex; align-items: center; gap: 6px; padding: 4px 2px; font-size: 13px; text-align: left; color: #420000; }
+        .fp-opt input { width: auto; margin: 0; }
+        .fp-select { width: 100%; font-size: 14px; padding: 5px; margin: 3px 0; border: 1px solid #b88742; border-radius: 6px; background: #fff8ee; color: #420000; }
         .fridge-item { background: #f5e9c8; padding: 12px 8px; border-radius: 4px; font-size: 12px; border: none; color: #c9b090; cursor: not-allowed; transition: 0.2s; text-align: center; }
         .fridge-item.discovered { background: #fff8ee; color: #420000; font-weight: bold; cursor: pointer; border: 1px solid #b88742; }
         .fridge-item.discovered.zero-count { background: #ede0c4; color: #9a7a50; border: 1px solid #c9b090; }
@@ -1722,39 +1731,48 @@
 
     <!-- 冷蔵庫＆図鑑タブ ★アイコン・名前エリアをここに移動 -->
     <div id="pageFridge" class="page">
-        <div style="display:flex; gap:8px; margin-top:8px;">
-            <button class="btn btn-start" onclick="openGachaSelectModal()" style="flex:1; margin-bottom:0;">食材くじ</button>
-            <button class="btn btn-start" onclick="openShopModal()" style="flex:1; margin-bottom:0;">ショップ</button>
+        <!-- 冷蔵庫の子タブ（くじ／食材／スパイス／図鑑）。冷蔵庫を開いた時はデフォルトで「くじ」 -->
+        <div id="fridgeSubTabs" style="display:flex; gap:6px; margin-top:8px;">
+            <button class="fridge-subtab active" data-sub="lottery" onclick="switchFridgeSubTab('lottery')">くじ</button>
+            <button class="fridge-subtab" data-sub="ingredients" onclick="switchFridgeSubTab('ingredients')">食材</button>
+            <button class="fridge-subtab" data-sub="spices" onclick="switchFridgeSubTab('spices')">スパイス</button>
+            <button class="fridge-subtab" data-sub="zukan" onclick="switchFridgeSubTab('zukan')">図鑑</button>
         </div>
-        
-        <div style="display:flex; align-items:center; justify-content:space-between; margin:18px 0 8px 0;">
-            <div class="category-title" style="margin:0;">🍛 ストックカレー</div>
-        </div>
-        <div class="fridge-grid" id="fridgeCurryStockGrid"></div>
 
-        <div style="display:flex; align-items:center; justify-content:space-between; margin:18px 0 8px 0;">
-            <div class="category-title" style="margin:0;">📦 所持食材（具材）</div>
-            <select id="sortIngredients" onchange="updateFridgeUI()" style="font-size:16px; padding:3px 5px; border-radius:6px; border:1px solid #b88742; color:#420000; background:#f5e9c8; font-weight:bold; width:auto; margin:0;">
-                <option value="default">並び順：デフォルト</option>
-                <option value="hp">HP 高順</option>
-                <option value="atk">ATK 高順</option>
-                <option value="def">DEF 高順</option>
-                <option value="spd">SPD 高順</option>
-                <option value="count">所持数 多順</option>
-                <option value="rarity">レア度 高順</option>
-            </select>
+        <div id="fridgeSub_lottery">
+            <div style="display:flex; gap:8px; margin-top:10px;">
+                <button class="btn btn-start" onclick="openGachaSelectModal()" style="flex:1; margin-bottom:0;">食材くじ</button>
+                <button class="btn btn-start" onclick="openShopModal()" style="flex:1; margin-bottom:0;">ショップ</button>
+            </div>
+            <div style="display:flex; align-items:center; justify-content:space-between; margin:18px 0 8px 0;">
+                <div class="category-title" style="margin:0;">🍛 ストックカレー</div>
+            </div>
+            <div class="fridge-grid" id="fridgeCurryStockGrid"></div>
         </div>
-        <div class="fridge-grid" id="fridgeIngredientsGrid"></div>
-        
-        <div style="display:flex; align-items:center; justify-content:space-between; margin:18px 0 8px 0;">
-            <div class="category-title" style="margin:0;">🌿 所持スパイス</div>
-            <select id="sortSpices" onchange="updateFridgeUI()" style="font-size:16px; padding:3px 5px; border-radius:6px; border:1px solid #b88742; color:#420000; background:#f5e9c8; font-weight:bold; width:auto; margin:0;">
-                <option value="default">並び順：デフォルト</option>
-                <option value="count">所持数 多順</option>
-                <option value="rarity">レア度 高順</option>
-            </select>
+
+        <div id="fridgeSub_ingredients" style="display:none;">
+            <div style="display:flex; align-items:center; justify-content:space-between; margin:14px 0 8px 0;">
+                <div class="category-title" style="margin:0;">📦 所持食材（具材）</div>
+                <button id="fridgeIngSortBtn" class="fridge-sortbtn" onclick="openFridgeSortPopup('ingredients')">並び順・絞り込み</button>
+            </div>
+            <div class="fridge-grid" id="fridgeIngredientsGrid"></div>
         </div>
-        <div class="fridge-grid" id="fridgeSpicesGrid"></div>
+
+        <div id="fridgeSub_spices" style="display:none;">
+            <div style="display:flex; align-items:center; justify-content:space-between; margin:14px 0 8px 0;">
+                <div class="category-title" style="margin:0;">🌿 所持スパイス</div>
+                <button id="fridgeSpcSortBtn" class="fridge-sortbtn" onclick="openFridgeSortPopup('spices')">並び順</button>
+            </div>
+            <div class="fridge-grid" id="fridgeSpicesGrid"></div>
+        </div>
+
+        <div id="fridgeSub_zukan" style="display:none;">
+            <div style="display:flex; align-items:center; justify-content:space-between; margin:14px 0 8px 0;">
+                <div class="category-title" style="margin:0;">📖 カレー図鑑 <span id="zukanProgress" style="font-size:11px;color:#9a7a50;"></span></div>
+                <button id="fridgeZukanSortBtn" class="fridge-sortbtn" onclick="openFridgeSortPopup('zukan')">並び順・絞り込み</button>
+            </div>
+            <div class="fridge-grid" id="fridgeZukanGrid"></div>
+        </div>
         <div class="copyright-footer">©2026 Battle Curry All Rights Reserved.<br>QRコードは株式会社デンソーウェーブの登録商標です</div>
     </div>
 
@@ -2385,7 +2403,7 @@
         <div class="copyright-footer">©2026 Battle Curry All Rights Reserved.<br>QRコードは株式会社デンソーウェーブの登録商標です</div>
     </div>
 </div>
-<script src="game.js?v=184"></script>
+<script src="game.js?v=185"></script>
 <!-- 咖喱図書館（ストーリーモード）。図書館タブのボタン（openStoryLibrary()呼び出し）以外は
      game.html側を触る必要はない（詳細はstory.js冒頭コメント参照）。
      story-scripts.jsは各巻の本文データのみを持つファイル。本文の追加・修正はそちらの中身を
