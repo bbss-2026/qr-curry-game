@@ -175,6 +175,7 @@
             <div class="input-grid">
                 <div><label style="font-size:11px;">ノーマル素材(個)</label><input type="number" id="announceNormalCount" min="0" placeholder="0"></div>
                 <div><label style="font-size:11px;">中級/高級素材(個)</label><input type="number" id="announceMidHighCount" min="0" placeholder="0"></div>
+                <div><label style="font-size:11px;">レア素材(個)</label><input type="number" id="announceRareCount" min="0" placeholder="0"></div>
                 <div><label style="font-size:11px;">ノーマルスパイス(個)</label><input type="number" id="announceSpiceCount" min="0" placeholder="0"></div>
                 <div><label style="font-size:11px;">ゴールド(G)</label><input type="number" id="announceGold" min="0" placeholder="0"></div>
                 <div><label style="font-size:11px;">パック券(枚)</label><input type="number" id="announceTicket" min="0" placeholder="0"></div>
@@ -1741,6 +1742,7 @@ function buildAnnounceDataFromForm() {
         expireMinutesAfterRead: expireVal ? parseInt(expireVal, 10) : null,
         normalCount: parseInt(document.getElementById('announceNormalCount').value, 10) || 0,
         midHighCount: parseInt(document.getElementById('announceMidHighCount').value, 10) || 0,
+        rareCount: parseInt(document.getElementById('announceRareCount').value, 10) || 0,
         spiceCount: parseInt(document.getElementById('announceSpiceCount').value, 10) || 0,
         gold: parseInt(document.getElementById('announceGold').value, 10) || 0,
         ticket: parseInt(document.getElementById('announceTicket').value, 10) || 0,
@@ -1772,6 +1774,7 @@ function actPreviewAnnounce() {
     const itemParts = [];
     if(a.normalCount) itemParts.push('ノーマル素材×' + a.normalCount);
     if(a.midHighCount) itemParts.push('中級/高級素材×' + a.midHighCount);
+    if(a.rareCount) itemParts.push('レア素材×' + a.rareCount);
     if(a.spiceCount) itemParts.push('ノーマルスパイス×' + a.spiceCount);
     if(a.gold) itemParts.push('💰' + a.gold + 'G');
     if(a.ticket) itemParts.push('パック券×' + a.ticket);
@@ -1784,6 +1787,8 @@ function actPreviewAnnounce() {
     area.innerHTML = html;
 }
 // 個数指定からアイテムをランダム抽選し、手紙データにrewardGold/rewardItems等として確定する
+// レア素材（通常食材の上位互換）。game側のRARE_TO_NORMAL_MAPのキーと同じ構成（赤/黄パプリカ含む全23種）
+const RARE_INGREDIENT_POOL = ["フルーツトマト","メークイン","金時にんじん","聖護院大根","シャインマスカット","新玉ねぎ","クルマエビ","本マグロ","賀茂なす","烏骨鶏の卵","ポルチーニ","島バナナ","白花豆","ゴルゴンゾーラ","高徳りんご","赤パプリカ","黄パプリカ","竜田揚げ","加賀れんこん","クレソン","丸オクラ","トロサバ","アオリイカ"];
 function resolveAnnounceItemRewards(a) {
     const normalPool = Object.keys(masterIngredients).filter(k => masterIngredients[k].shop === 0);
     const midHighPool = Object.keys(masterIngredients).filter(k => masterIngredients[k].shop === 1 || masterIngredients[k].shop === 2);
@@ -1791,6 +1796,7 @@ function resolveAnnounceItemRewards(a) {
     let rewardItems = [];
     for(let i = 0; i < (a.normalCount || 0); i++) { rewardItems.push(normalPool[Math.floor(Math.random() * normalPool.length)]); }
     for(let i = 0; i < (a.midHighCount || 0); i++) { if(midHighPool.length === 0) break; rewardItems.push(midHighPool[Math.floor(Math.random() * midHighPool.length)]); }
+    for(let i = 0; i < (a.rareCount || 0); i++) { rewardItems.push(RARE_INGREDIENT_POOL[Math.floor(Math.random() * RARE_INGREDIENT_POOL.length)]); }
     for(let i = 0; i < (a.spiceCount || 0); i++) { rewardItems.push(spicePool[Math.floor(Math.random() * spicePool.length)]); }
     const result = {
         subject: a.subject || '',
@@ -1823,6 +1829,7 @@ function clearAnnounceForm() {
     document.getElementById('announceExpireMinutes').value = '';
     document.getElementById('announceNormalCount').value = '';
     document.getElementById('announceMidHighCount').value = '';
+    document.getElementById('announceRareCount').value = '';
     document.getElementById('announceSpiceCount').value = '';
     document.getElementById('announceGold').value = '';
     document.getElementById('announceTicket').value = '';
