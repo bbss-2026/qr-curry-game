@@ -747,12 +747,12 @@
         .battle-stage.event-mode .player-zone .hp-container:not(.enemy-hp) { width: 26% !important; }
 
         /* 特盛モンスター第四弾：ボスが呼ぶ仲間（ボスの左右に表示。アイコン・名前・HPバーのみ） */
-        .event-ally-slot { position: absolute; top: 38%; width: 21%; flex-direction: column; align-items: center; gap: 2px; z-index: 4; padding: 4px 3px; background: rgba(0,0,0,0.55); border-radius: 8px; box-sizing: border-box; }
+        .event-ally-slot { position: absolute; top: 38%; width: 31.5%; flex-direction: column; align-items: center; gap: 2px; z-index: 4; padding: 4px 3px; background: rgba(0,0,0,0.55); border-radius: 8px; box-sizing: border-box; }
         .event-ally-left { left: 1.5%; }
         .event-ally-right { right: 1.5%; }
-        .battle-stage.event-mode .event-bg-wrap .event-ally-icon { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; border: 2px solid #f1c40f; transition: transform 0.3s ease-out; }
+        .battle-stage.event-mode .event-bg-wrap .event-ally-icon { width: 66px; height: 66px; border-radius: 50%; object-fit: cover; border: 2px solid #f1c40f; transition: transform 0.3s ease-out; }
         .event-ally-name { font-size: 10px; font-weight: bold; color: #fff; text-align: center; line-height: 1.2; word-break: keep-all; }
-        .event-ally-hpbg { width: 100%; height: 7px; background: #555; border-radius: 4px; overflow: hidden; }
+        .event-ally-hpbg { width: 66.7%; height: 7px; background: #555; border-radius: 4px; overflow: hidden; }
         .event-ally-hp { height: 100%; width: 100%; background: #2ecc71; transition: width 0.3s; }
         /* 特盛モンスター第三弾「大地より生まれし打者」のセリフ吹き出し。
            セリフは全て短文だが、幅が狭いとすぐ2行に折り返ってしまうため、
@@ -2413,7 +2413,7 @@
         <div class="copyright-footer">©2026 Battle Curry All Rights Reserved.<br>QRコードは株式会社デンソーウェーブの登録商標です</div>
     </div>
 </div>
-<script src="game.js?v=193"></script>
+<script src="game.js?v=194"></script>
 <!-- 咖喱図書館（ストーリーモード）。図書館タブのボタン（openStoryLibrary()呼び出し）以外は
      game.html側を触る必要はない（詳細はstory.js冒頭コメント参照）。
      story-scripts.jsは各巻の本文データのみを持つファイル。本文の追加・修正はそちらの中身を
