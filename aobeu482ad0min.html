@@ -1326,6 +1326,91 @@ function actPlayerProgress() {
     });
 }
 
+
+// ===== プレイヤー詳細（アナリティクスのアクセス一覧・イベントダメージ集計のプレイヤー名をタップで表示） =====
+function adminEsc(v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function playerNameLink(pid, name, backKey) {
+    const arg = encodeURIComponent(String(pid)).replace(/'/g, '%27');
+    const back = String(backKey || '').replace(/'/g, '');
+    return '<span onclick="showPlayerDetail(decodeURIComponent(\'' + arg + '\'), \'' + back + '\')" style="cursor:pointer;color:#2980b9;text-decoration:underline;">' + adminEsc(name) + '</span>';
+}
+// 特殊カレーレベル（ゲーム側 CURRY_LV_DEFS / CURRY_LV_LEGACY_EXP と同じ設定）
+const CURRY_DETAIL_FLAGS = { wanpaku:'gotWanpaku', seafood:'gotSeafood', seed:'gotSeed', homerun:'gotHomerun', ratatouille:'gotRatatouille', illusion:'gotIllusion', kaitate:'gotKaiTate', poison:'gotPoison', tonton:'gotTonTonTon', margherita:'gotMargherita', sticky:'gotSticky', fluffyomelette:'gotFluffyOmelette', greencurry:'gotGreenCurry', cheese:'gotCheeseCurry', shrimp:'gotShrimpCurry', banana:'gotBananaCurry', hamburg:'gotHamburg', pine:'gotPine', keemamush:'gotKeemaMush', oden:'gotOden', potesara:'gotPotesara', poisonapple:'gotPoisonApple', ninniku:'gotNinniku', tricaviar:'gotTriCaviar', aori:'gotAori', kyoyasai:'gotKyoyasai' };
+const CURRY_DETAIL_LEGACY_EXP = { seed: 20, wanpaku: 20, homerun: 15, seafood: 20, kaitate: 5 };
+const PLAYER_DETAIL_LV_TABLE = { 2:50, 3:100, 4:100, 5:150, 6:150, 7:200, 8:200, 9:200, 10:200, 11:250, 12:250, 13:250, 14:300, 15:300, 16:300, 17:350, 18:350, 19:350, 20:400 };
+function playerDetailCalcLv(exp) {
+    let cum = 0, lv = 1;
+    for (let l = 2; l <= 20; l++) { cum += PLAYER_DETAIL_LV_TABLE[l]; if ((exp || 0) >= cum) lv = l; }
+    return lv;
+}
+const PLAYER_DETAIL_BOOK_TITLES = { 1: 'ごちそうさま', 2: '50年', 3: '夏の思い出', 4: 'レシピのないカレー', 5: '辛い涙', 6: 'たまねぎ', 7: '火を絶やすな', 8: '港のおっちゃん', 9: 'ぼくのヒーロー', 10: '？？？？？' };
+function showPlayerDetail(pid, backKey) {
+    if (!database || !pid) return;
+    database.ref('players/' + pid).once('value').then(function(snap) {
+        const pr = snap.val();
+        const back = function() {
+            if (!backKey) return;
+            if (backKey.indexOf('daily|') === 0) showDailyAccessDetail(backKey.slice(6));
+            else if (backKey === 'event') actEventDamage();
+        };
+        if (!pr) { showCustomAlert('❌ プレイヤーが見つかりません', 'ID: ' + adminEsc(pid), back); return; }
+        const sd = pr.savedata || {};
+        let stats = {};
+        try { stats = typeof sd.stats === 'string' ? JSON.parse(sd.stats) : (sd.stats || {}); } catch (e) { stats = {}; }
+        const name = pr.name || sd.playerName || '名無し';
+        const num = function(v) { return (v == null || isNaN(Number(v))) ? '-' : Number(v).toLocaleString(); };
+        const exp = Number(sd.playerEXP);
+        const lvText = isNaN(exp) ? '-' : 'Lv.' + playerDetailCalcLv(exp);
+        const has = function(arr, names) { return names.every(function(n) { return (arr || []).indexOf(n) >= 0; }); };
+        const easy = has(stats.defeatedBots, ["見習い料理人タカシ", "魔術師レオン", "ガンコ親父", "宮廷カレー長"]);
+        const hard = has(stats.defeatedHardBots, ["イカ星人グニョグニョ", "種まき婆ちゃん", "ドラゴン料理長", "毒舌料理人ミスズ"]);
+        const tag = has(stats.defeatedTagExtraBots, ["カレー天使ぴゃぁ", "悪ガキサタン君", "レンチン玉子"]);
+        const mark = function(ok) { return ok ? '<span style="color:#27ae60;font-weight:bold;">済</span>' : '<span style="color:#c0392b;">未</span>'; };
+        let chapters = [];
+        try { chapters = JSON.parse(sd.storyClearedChapters || '[]'); } catch (e) { chapters = []; }
+        if (!Array.isArray(chapters)) chapters = [];
+        chapters = chapters.map(Number).filter(function(n) { return n >= 1; }).sort(function(x, y) { return x - y; });
+        const books = chapters.length ? chapters.map(function(n) { return String(n).padStart(2, '0'); }).join(', ') : 'なし';
+        const boardRank = pr.boardBattleRank ? adminEsc(pr.boardBattleRank) : '未プレイ';
+        // 特殊カレー：調理済み(図鑑に載っている)ものと、そのレベル（経験値の記録が無い調理済みは救済の初期値）
+        let cooks = stats.curryCooks || {};
+        if (typeof cooks === 'string') { try { cooks = JSON.parse(cooks); } catch (e) { cooks = {}; } }
+        const curryRows = [];
+        CURRY_COOK_KEYS.forEach(function(entry) {
+            const key = entry[0], step = entry[2];
+            const hasRec = Object.prototype.hasOwnProperty.call(cooks, key);
+            if (!stats[CURRY_DETAIL_FLAGS[key]] && !hasRec) return;
+            const e = hasRec ? (cooks[key] | 0) : (CURRY_DETAIL_LEGACY_EXP[key] | 0);
+            const lv = Math.min(20, 1 + Math.floor(e / step));
+            curryRows.push('<span style="display:inline-block;margin:2px 6px 2px 0;white-space:nowrap;">' + adminEsc(entry[1]) + ' <b>Lv.' + lv + '</b>' + (lv >= 20 ? '(MAX)' : ' <span style="color:#999;font-size:10px;">(' + (e % step) + '/' + step + ')</span>') + '</span>');
+        });
+        const row = function(label, val) {
+            return '<div style="display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid #f0e8d0;font-size:12px;"><span style="color:#5a3a1a;">' + label + '</span><span style="font-weight:bold;color:#420000;">' + val + '</span></div>';
+        };
+        const iconSrc = sd.selectedIcon ? adminEsc(sd.selectedIcon) : '';
+        const html = '<div style="text-align:left;max-height:62vh;overflow-y:auto;">'
+            + '<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">'
+            + (iconSrc ? '<img src="' + iconSrc + '" style="width:64px;height:64px;border-radius:50%;border:2px solid #e67e22;object-fit:cover;" onerror="this.style.display=\'none\'">' : '<div style="width:64px;height:64px;border-radius:50%;background:#eee;"></div>')
+            + '<div><div style="font-size:15px;font-weight:bold;color:#420000;">' + adminEsc(name) + '</div><div style="font-size:11px;color:#888;">(' + adminEsc(pid) + ')</div></div></div>'
+            + row('キャラクターレベル', lvText)
+            + row('資金', num(sd.playerG) + ' G')
+            + row('パック数', num(sd.packTicket))
+            + row('スパイシーコイン', num(sd.spicyCoin))
+            + row('食品サンプル', num(sd.foodSampleCount))
+            + '<div style="font-size:13px;font-weight:bold;color:#420000;margin:12px 0 4px;">PC戦進行度（全bot討伐）</div>'
+            + row('初級', mark(easy)) + row('中級', mark(hard)) + row('タッグ', mark(tag))
+            + '<div style="font-size:13px;font-weight:bold;color:#420000;margin:12px 0 4px;">咖喱図書館</div>'
+            + row('ボス討伐済みの本', adminEsc(books))
+            + '<div style="font-size:13px;font-weight:bold;color:#420000;margin:12px 0 4px;">ボードバトル</div>'
+            + row('ボードランク', boardRank)
+            + '<div style="font-size:13px;font-weight:bold;color:#420000;margin:12px 0 4px;">調理済みの特殊カレー（' + curryRows.length + '種）</div>'
+            + '<div style="font-size:12px;line-height:1.7;">' + (curryRows.length ? curryRows.join('') : '<span style="color:#888;">なし</span>') + '</div>'
+            + (sd.playerG == null && !pr.savedata ? '<div style="margin-top:10px;font-size:11px;color:#c0392b;">※セーブデータがクラウドに保存されていません。</div>' : '')
+            + '</div>';
+        showCustomAlert('👤 プレイヤー詳細', html, back);
+    }).catch(function(e) { showCustomAlert('❌ エラー', '取得に失敗しました: ' + adminEsc(e.message)); });
+}
+
 function showDailyAccessDetail(day) {
     if(!database) return;
     database.ref('analytics/dailyAccess/' + day).once('value').then(function(snap){
@@ -1336,7 +1421,7 @@ function showDailyAccessDetail(day) {
         if(entries.length === 0) { rows = '<div style="font-size:12px;color:#888;">データがありません。</div>'; }
         entries.forEach(function(e){
             rows += '<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid #eee;font-size:12px;">'
-                + '<span>' + e.name + ' <span style="color:#999;">(' + e.pid + ')</span></span>'
+                + '<span>' + playerNameLink(e.pid, e.name, 'daily|' + day) + ' <span style="color:#999;">(' + e.pid + ')</span></span>'
                 + '</div>';
         });
         showCustomAlert('📅 ' + day + ' のアクセス（' + entries.length + '人）',
@@ -1431,7 +1516,7 @@ function fetchEventDamageSection(eventKey) {
                     if (suspicious) suspiciousCount++;
                     const warnBadge = suspicious ? ' <span style="color:#fff;background:#c0392b;border-radius:3px;padding:1px 5px;font-size:10px;">⚠️不審</span>' : '';
                     rows += '<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid #eee;font-size:12px;gap:6px;' + (suspicious ? 'background:#fdecea;' : '') + '">'
-                        + '<span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;">' + (i+1) + '. ' + name + ' <span style="color:#999;">(' + e.pid + ')</span>' + warnBadge + '</span>'
+                        + '<span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;">' + (i+1) + '. ' + playerNameLink(e.pid, name, 'event') + ' <span style="color:#999;">(' + e.pid + ')</span>' + warnBadge + '</span>'
                         + '<span style="font-weight:bold;color:#420000;flex-shrink:0;">' + e.dmg + '</span>'
                         + '<button onclick="editEventPlayerDamage(\'' + eventKey + '\',\'' + e.pid + '\',' + e.dmg + ',\'' + safeName + '\')" style="flex-shrink:0;padding:3px 8px;background:#d35400;color:white;border:none;border-radius:4px;font-size:11px;cursor:pointer;">編集</button>'
                         + '</div>';
