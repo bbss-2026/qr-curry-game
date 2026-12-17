@@ -89,7 +89,7 @@
         <button style="background:#c0392b;" onclick="actDebugModeReleaseAll()">🔓 デバッグモード全解除</button>
         <button style="background:#16a085;" onclick="actResetPlayerUidClaim()">🔓 UID紐付けをリセット（1人）</button>
         <button style="background:#d35400;" onclick="actResetQrDailyCount()">📷 QR読み取り回数をリセット（1人）</button>
-        <button style="background:#8e44ad;" onclick="actSetCurryCookCount()">🍛 特殊カレーの調理回数を設定（1人・デバッグ用）</button>
+        <button style="background:#8e44ad;" onclick="actSetCurryCookCount()">🍛 特殊カレーの経験値を設定（1人・デバッグ用）</button>
         <button id="btnOmikujiCheck" style="background:#e74c3c;" onclick="actToggleOmikujiCheck()">🔮 おみくじ完了チェック: OFF</button>
         <button style="background:#e67e22;" onclick="actToggleAnalyticsExclusion()">🚫 アナリティクス除外設定</button>
         <button style="background:#c0392b;" onclick="actExcludeKnownSuspiciousAccounts()">🚫 不正疑い3キャラを除外</button>
@@ -860,28 +860,29 @@ function actSetCurryCookCount() {
     if (!sel) return;
     const entry = CURRY_COOK_KEYS[parseInt(sel, 10) - 1];
     if (!entry) { showCustomAlert("❌ エラー", "番号が正しくありません。"); return; }
-    const cntStr = prompt(entry[1] + ' の調理回数を入力してください（0〜5000）\n目安：調理回数＝経験値（初回調理=1回）、Lv20到達=' + (19 * entry[2]) + '回、0で記録を消去');
+    const cntStr = prompt(entry[1] + ' の経験値を入力してください（0〜5000、-1で記録を消去）\n目安：初めて作った時=0、作るたびに+1、Lv20到達=' + (19 * entry[2]) + '、' + entry[2] + 'ごとにLv+1');
     if (cntStr === null || cntStr === '') return;
     const n = parseInt(cntStr, 10);
-    if (!(n >= 0 && n <= 5000)) { showCustomAlert("❌ エラー", "0〜5000の数値を入力してください。"); return; }
+    if (!(n >= -1 && n <= 5000)) { showCustomAlert("❌ エラー", "-1〜5000の数値を入力してください。"); return; }
     const lv = n <= 0 ? 1 : Math.min(20, 1 + Math.floor(n / entry[2]));
+    const expShown = n < 0 ? '記録を消去' : '経験値 ' + n + '（Lv.' + lv + '）';
     database.ref('players/' + targetId + '/name').once('value').then(function(snap) {
         if (!snap.exists()) { showCustomAlert("❌ エラー", "そのIDのプレイヤーは見つかりません。"); return; }
-        showCustomConfirm('🍛 調理回数を設定',
-            'ID: ' + targetId + '（' + snap.val() + '）<br>' + entry[1] + ' の調理回数を <b>' + n + '回</b>（Lv.' + lv + '）にします。<br>本人がゲームを開き直した時に端末側にも反映されます。',
+        showCustomConfirm('🍛 経験値を設定',
+            'ID: ' + targetId + '（' + snap.val() + '）<br>' + entry[1] + ' を <b>' + expShown + '</b> にします。<br>本人がゲームを開き直した時に端末側にも反映されます。',
             function() {
                 database.ref('players/' + targetId + '/savedata/stats/curryCooks').once('value').then(function(s2) {
                     const cooks = s2.val() || {};
                     const next = {};
                     Object.keys(cooks).forEach(function(k) { next[k] = cooks[k]; });
-                    if (n > 0) next[entry[0]] = n; else delete next[entry[0]];
+                    if (n >= 0) next[entry[0]] = n; else delete next[entry[0]];
                     const updates = {};
                     updates['players/' + targetId + '/savedata/stats/curryCooks'] = Object.keys(next).length ? next : null;
                     updates['players/' + targetId + '/savedata/stats/curryCooksSeal'] = computeCurryCooksSealAdmin(next);
                     updates['players/' + targetId + '/curryCookSetReq'] = { key: entry[0], count: n, at: Date.now() };
                     return database.ref().update(updates);
                 }).then(function() {
-                    showCustomAlert('✅ 設定完了', 'ID: ' + targetId + ' の ' + entry[1] + ' を ' + n + '回（Lv.' + lv + '）に設定しました。<br>本人にゲーム画面を開き直してもらってください。');
+                    showCustomAlert('✅ 設定完了', 'ID: ' + targetId + ' の ' + entry[1] + ' を ' + expShown + ' に設定しました。<br>本人にゲーム画面を開き直してもらってください。');
                 }).catch(function(e) { showCustomAlert('❌ エラー', '失敗しました: ' + e.message); });
             }, null, '設定する');
     }).catch(function(e) { showCustomAlert("❌ エラー", "取得に失敗しました: " + e.message); });
