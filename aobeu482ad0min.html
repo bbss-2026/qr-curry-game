@@ -89,6 +89,7 @@
         <button style="background:#c0392b;" onclick="actDebugModeReleaseAll()">🔓 デバッグモード全解除</button>
         <button style="background:#16a085;" onclick="actResetPlayerUidClaim()">🔓 UID紐付けをリセット（1人）</button>
         <button style="background:#d35400;" onclick="actResetQrDailyCount()">📷 QR読み取り回数をリセット（1人）</button>
+        <button style="background:#8e44ad;" onclick="actSetCurryCookCount()">🍛 特殊カレーの調理回数を設定（1人・デバッグ用）</button>
         <button id="btnOmikujiCheck" style="background:#e74c3c;" onclick="actToggleOmikujiCheck()">🔮 おみくじ完了チェック: OFF</button>
         <button style="background:#e67e22;" onclick="actToggleAnalyticsExclusion()">🚫 アナリティクス除外設定</button>
         <button style="background:#c0392b;" onclick="actExcludeKnownSuspiciousAccounts()">🚫 不正疑い3キャラを除外</button>
@@ -761,7 +762,7 @@ function actShowFraudAlerts() {
         }
         // reasonは'economy'/'scanHistory'/'fest'/'cook'をカンマ区切りで組み合わせた文字列（例:'economy,fest'）。
         // 過去に書き込まれた古い形式（'both'）とも互換性を持たせて表示する。
-        const reasonLabel = { economy: '💰 経済値(syncSeal)', scanHistory: '📷 スキャン履歴(scanSeal)', fest: '🏆 フェス自己ベスト(festSeal)', cook: '🍛 調理回数(cookSeal)', cookTooFew: '🍛 食材不足で調理を試行', autumnTamper: '🍂 秋の味覚イベント記録の改ざん', qrIgnoreUsed: '🔓 QR使用済み無視で読み取り', qrDailyCapHit: '📷 QR読み取りの1日上限に到達', badCurryStock: '⚠️ ストックにステータス0のカレー', overCurryStock: '⚠️ ストックに上限超えのカレー', badDeliverySet: '🚚 ありえない値のカレーを宅配設定', badDeliveryPublish: '🚚 ありえない値のカレーを宅配公開', badDeliveryFound: '🚚 他人の宅配にありえない値のカレー', both: '💰📷 経済値+スキャン履歴' };
+        const reasonLabel = { economy: '💰 経済値(syncSeal)', scanHistory: '📷 スキャン履歴(scanSeal)', fest: '🏆 フェス自己ベスト(festSeal)', cook: '🍛 調理回数(cookSeal)', cookTooFew: '🍛 食材不足で調理を試行', autumnTamper: '🍂 秋の味覚イベント記録の改ざん', curryLvTamper: '🆙 特殊カレーレベルの調理回数の改ざん', qrIgnoreUsed: '🔓 QR使用済み無視で読み取り', qrDailyCapHit: '📷 QR読み取りの1日上限に到達', badCurryStock: '⚠️ ストックにステータス0のカレー', overCurryStock: '⚠️ ストックに上限超えのカレー', badDeliverySet: '🚚 ありえない値のカレーを宅配設定', badDeliveryPublish: '🚚 ありえない値のカレーを宅配公開', badDeliveryFound: '🚚 他人の宅配にありえない値のカレー', both: '💰📷 経済値+スキャン履歴' };
         let rows = '';
         entries.slice(0, 100).forEach(function(e) {
             const dateStr = e.detectedAt ? new Date(e.detectedAt).toLocaleString('ja-JP') : '不明';
@@ -789,7 +790,7 @@ function actShowFraudAlerts() {
 // チェック対象から外れる（sealが存在しない間はチェックされない仕様のため安全）。
 function actResetSyncSeal() {
     if (!database) { showCustomAlert("❌ エラー", "通信に問題があります。"); return; }
-    const targetId = prompt("🔧 sealをリセットするプレイヤーのIDを入力してください（例: BC-XXXXXXXX）\n\n※管理ツール以外（Firebase Console等）から直接編集した後、誤検知を防ぐために使ってください。");
+    const targetId = prompt("🔧 sealをリセットするプレイヤーのIDを入力してください（例: BC-XXXXXXXX）\n\n※管理ツール以外（Firebase Console等）から直接編集した後、誤検知を防ぐために使ってください。", (localStorage.getItem('qr_player_id') || ''));
     if (!targetId) return;
     const which = prompt("どちらをリセットしますか？（カンマ区切りで複数選択可、例: 1,3）\n1: syncSeal（G/EXP/パック券/スパイシーコイン）\n2: scanSeal（スキャン履歴・スキャン総数）\n3: festSeal（フェス自己ベスト・参加回数）\n4: cookSeal（調理総数）\n5: すべて\n\n番号を入力してください", "1");
     if (!which) return;
@@ -826,7 +827,7 @@ function actResetSyncSeal() {
 // players/<ID>/qrCountResetAt に時刻を書き込み、本人が次にゲームを開いた時（または上限メッセージ表示時）に端末側で0へ戻す。
 function actResetQrDailyCount() {
     if (!database) { showCustomAlert("❌ エラー", "通信に問題があります。"); return; }
-    const targetId = prompt("📷 QR読み取り回数（本日分）を0に戻すプレイヤーのIDを入力してください（例: BC-XXXXXXXX）");
+    const targetId = prompt("📷 QR読み取り回数（本日分）を0に戻すプレイヤーのIDを入力してください（例: BC-XXXXXXXX）", (localStorage.getItem('qr_player_id') || ''));
     if (!targetId) return;
     database.ref('players/' + targetId + '/name').once('value').then(function(snap) {
         if (!snap.exists()) { showCustomAlert("❌ エラー", "そのIDのプレイヤーは見つかりません。"); return; }
@@ -839,9 +840,55 @@ function actResetQrDailyCount() {
             }, null, 'リセットする');
     }).catch(function(e) { showCustomAlert("❌ エラー", "取得に失敗しました: " + e.message); });
 }
+// 特殊カレーレベルのデバッグ用：指定プレイヤーの「特殊カレーごとの調理回数」を設定する。
+// クラウド側（savedata/stats/curryCooks と封印curryCooksSeal）を管理者権限で書き換え、さらに依頼(curryCookSetReq)を書き込んで
+// 本人がゲームを開いた時に端末側の回数も同じ値にそろえる（封印はゲーム側と同じ計算式）。レベルは回数から自動計算される。
+const CURRY_COOK_KEYS = [['wanpaku','わんぱく',15],['seafood','海鮮',15],['seed','種連発',15],['homerun','ホームラン',15],['ratatouille','ラタトゥイユ',8],['illusion','幻惑',8],['kaitate','貝の盾',8],['poison','毒',8],['tonton','3匹のわんぱく兄弟',5],['margherita','マルゲリータ',5],['sticky','ネバネバ',5],['fluffyomelette','ふわとろオム',5],['greencurry','激辛グリーン',5],['cheese','チーズまみれ',5],['shrimp','小えび',5],['banana','そんなバナナ',5],['hamburg','ハンバーグ',5],['pine','パイナップル論争',5],['keemamush','きのこキーマ',5],['oden','おでん',5],['potesara','ポテサラ',5],['poisonapple','毒りんご',5],['ninniku','にんにく',3],['tricaviar','世界三大珍味',3],['aori','アオリホームラン',2],['kyoyasai','京野菜',1]];
+function computeCurryCooksSealAdmin(cooks) {
+    const keys = Object.keys(cooks || {}).sort();
+    const str = 'curryCooks|' + keys.map(function(k) { return k + '=' + (cooks[k] | 0); }).join(',');
+    let h = 0;
+    for (let i = 0; i < str.length; i++) { h = (h * 131 + str.charCodeAt(i)) >>> 0; }
+    return h;
+}
+function actSetCurryCookCount() {
+    if (!database) { showCustomAlert("❌ エラー", "通信に問題があります。"); return; }
+    const targetId = prompt("🍛 調理回数を設定するプレイヤーのIDを入力してください（例: BC-XXXXXXXX）", (localStorage.getItem('qr_player_id') || ''));
+    if (!targetId) return;
+    const list = CURRY_COOK_KEYS.map(function(e, i) { return (i + 1) + ': ' + e[1] + '（' + e[2] + '回ごとにLv+1）'; }).join('\n');
+    const sel = prompt("対象の特殊カレーの番号を入力してください\n\n" + list);
+    if (!sel) return;
+    const entry = CURRY_COOK_KEYS[parseInt(sel, 10) - 1];
+    if (!entry) { showCustomAlert("❌ エラー", "番号が正しくありません。"); return; }
+    const cntStr = prompt(entry[1] + ' の調理回数を入力してください（0〜5000）\n目安：調理回数＝経験値（初回調理=1回）、Lv20到達=' + (19 * entry[2]) + '回、0で記録を消去');
+    if (cntStr === null || cntStr === '') return;
+    const n = parseInt(cntStr, 10);
+    if (!(n >= 0 && n <= 5000)) { showCustomAlert("❌ エラー", "0〜5000の数値を入力してください。"); return; }
+    const lv = n <= 0 ? 1 : Math.min(20, 1 + Math.floor(n / entry[2]));
+    database.ref('players/' + targetId + '/name').once('value').then(function(snap) {
+        if (!snap.exists()) { showCustomAlert("❌ エラー", "そのIDのプレイヤーは見つかりません。"); return; }
+        showCustomConfirm('🍛 調理回数を設定',
+            'ID: ' + targetId + '（' + snap.val() + '）<br>' + entry[1] + ' の調理回数を <b>' + n + '回</b>（Lv.' + lv + '）にします。<br>本人がゲームを開き直した時に端末側にも反映されます。',
+            function() {
+                database.ref('players/' + targetId + '/savedata/stats/curryCooks').once('value').then(function(s2) {
+                    const cooks = s2.val() || {};
+                    const next = {};
+                    Object.keys(cooks).forEach(function(k) { next[k] = cooks[k]; });
+                    if (n > 0) next[entry[0]] = n; else delete next[entry[0]];
+                    const updates = {};
+                    updates['players/' + targetId + '/savedata/stats/curryCooks'] = Object.keys(next).length ? next : null;
+                    updates['players/' + targetId + '/savedata/stats/curryCooksSeal'] = computeCurryCooksSealAdmin(next);
+                    updates['players/' + targetId + '/curryCookSetReq'] = { key: entry[0], count: n, at: Date.now() };
+                    return database.ref().update(updates);
+                }).then(function() {
+                    showCustomAlert('✅ 設定完了', 'ID: ' + targetId + ' の ' + entry[1] + ' を ' + n + '回（Lv.' + lv + '）に設定しました。<br>本人にゲーム画面を開き直してもらってください。');
+                }).catch(function(e) { showCustomAlert('❌ エラー', '失敗しました: ' + e.message); });
+            }, null, '設定する');
+    }).catch(function(e) { showCustomAlert("❌ エラー", "取得に失敗しました: " + e.message); });
+}
 function actResetPlayerUidClaim() {
     if (!database) { showCustomAlert("❌ エラー", "通信に問題があります。"); return; }
-    const targetId = prompt("🔓 UID紐付けをリセットするプレイヤーのIDを入力してください（例: BC-XXXXXXXX）\n\n※本人が今使っている端末で該当ゲーム画面を開き直すと、そのタイミングで自動的に再紐付けされます。");
+    const targetId = prompt("🔓 UID紐付けをリセットするプレイヤーのIDを入力してください（例: BC-XXXXXXXX）\n\n※本人が今使っている端末で該当ゲーム画面を開き直すと、そのタイミングで自動的に再紐付けされます。", (localStorage.getItem('qr_player_id') || ''));
     if (!targetId) return;
     database.ref('players/' + targetId).once('value').then(function(snap) {
         if (!snap.exists()) { showCustomAlert("❌ エラー", "そのIDのプレイヤーは見つかりません。"); return; }
@@ -899,7 +946,7 @@ function initOmikujiCheckBtn() {
 // ※IDそのものへの除外なので、同じ人が端末初期化等で新しいIDを取り直した場合は対象外（別IDとして扱われる）。
 function actToggleAnalyticsExclusion() {
     if (!database) { showCustomAlert("❌ エラー", "通信に問題があります。"); return; }
-    const targetId = prompt("🚫 アナリティクス除外を設定/解除するプレイヤーのIDを入力してください（例: BC-XXXXXXXX）");
+    const targetId = prompt("🚫 アナリティクス除外を設定/解除するプレイヤーのIDを入力してください（例: BC-XXXXXXXX）", (localStorage.getItem('qr_player_id') || ''));
     if (!targetId) return;
     database.ref('players/' + targetId).once('value').then(function(snap) {
         if (!snap.exists()) { showCustomAlert("❌ エラー", "そのIDのプレイヤーは見つかりません。"); return; }
@@ -1298,7 +1345,7 @@ function showDailyAccessDetail(day) {
 }
 
 function actCheckPassword() {
-    const targetId = prompt("🔒 パスワードを確認するプレイヤーのIDを入力してください（例: BC-XXXXXXXX）");
+    const targetId = prompt("🔒 パスワードを確認するプレイヤーのIDを入力してください（例: BC-XXXXXXXX）", (localStorage.getItem('qr_player_id') || ''));
     if(!targetId) return;
     if(!database) { showCustomAlert("❌ エラー", "通信に問題があります。"); return; }
     database.ref('players/' + targetId).once('value').then(function(snap){
@@ -1458,7 +1505,7 @@ function editEventPlayerDamage(eventKey, pid, currentDmg, name) {
 // 対象プレイヤー本人の端末が次回起動時に自発的に処理する（story.js側のcheckRemoteStoryLibraryResetRequest参照）。
 function actStoryLibraryResetIndiv() {
     if(!database) { showCustomAlert("❌ エラー", "通信に問題があります。"); return; }
-    const targetId = prompt("📚 咖喱図書館をリセットするプレイヤーのIDを入力してください（例: BC-XXXXXXXX）");
+    const targetId = prompt("📚 咖喱図書館をリセットするプレイヤーのIDを入力してください（例: BC-XXXXXXXX）", (localStorage.getItem('qr_player_id') || ''));
     if(!targetId) return;
     database.ref('players/' + targetId).once('value').then(function(snap){
         if(!snap.exists()) { showCustomAlert("❌ エラー", "そのIDのプレイヤーは見つかりません。"); return; }
