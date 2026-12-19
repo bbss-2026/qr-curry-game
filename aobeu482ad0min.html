@@ -843,7 +843,7 @@ function actResetQrDailyCount() {
 // 特殊カレーレベルのデバッグ用：指定プレイヤーの「特殊カレーごとの調理回数」を設定する。
 // クラウド側（savedata/stats/curryCooks と封印curryCooksSeal）を管理者権限で書き換え、さらに依頼(curryCookSetReq)を書き込んで
 // 本人がゲームを開いた時に端末側の回数も同じ値にそろえる（封印はゲーム側と同じ計算式）。レベルは回数から自動計算される。
-const CURRY_COOK_KEYS = [['wanpaku','わんぱく',15],['seafood','海鮮',15],['seed','種連発',15],['homerun','ホームラン',15],['ratatouille','ラタトゥイユ',8],['illusion','幻惑',8],['kaitate','貝の盾',8],['poison','毒',8],['tonton','3匹のわんぱく兄弟',5],['margherita','マルゲリータ',5],['sticky','ネバネバ',5],['fluffyomelette','ふわとろオム',5],['greencurry','激辛グリーン',5],['cheese','チーズまみれ',5],['shrimp','小えび',5],['banana','そんなバナナ',5],['hamburg','ハンバーグ',5],['pine','パイナップル論争',5],['keemamush','きのこキーマ',5],['oden','おでん',5],['potesara','ポテサラ',5],['poisonapple','毒りんご',5],['ninniku','にんにく',3],['tricaviar','世界三大珍味',3],['aori','アオリホームラン',2],['kyoyasai','京野菜',1]];
+const CURRY_COOK_KEYS = [['wanpaku','わんぱく',15],['seafood','海鮮',15],['seed','種連発',15],['homerun','ホームラン',15],['ratatouille','ラタトゥイユ',8],['illusion','幻惑',8],['kaitate','貝の盾',8],['poison','毒',8],['tonton','3匹のわんぱく兄弟',5],['margherita','マルゲリータ',5],['sticky','ネバネバ',5],['fluffyomelette','ふわとろオム',5],['greencurry','激辛グリーン',5],['cheese','チーズまみれ',5],['shrimp','小えび',5],['banana','そんなバナナ',5],['hamburg','ハンバーグ',5],['pine','パイナップル論争',5],['keemamush','きのこキーマ',5],['oden','おでん',5],['potesara','ポテサラ',5],['poisonapple','毒りんご',5],['ninniku','にんにく',3],['tricaviar','世界三大珍味',3],['aori','アオリホームラン',2],['chana','チャナマサラ',5],['sandai','親子三代',5],['kyoyasai','京野菜',1]];
 function computeCurryCooksSealAdmin(cooks) {
     const keys = Object.keys(cooks || {}).sort();
     const str = 'curryCooks|' + keys.map(function(k) { return k + '=' + (cooks[k] | 0); }).join(',');
@@ -1215,6 +1215,8 @@ function actAnalytics() {
             + row('🍢 熱々おでん', cook.oden)
             + row('🦑🏏 アオリホームラン', cook.aori)
             + row('🥔 ほくほくポテサラ', cook.potesara)
+            + row('🫘 チャナマサラ', cook.chana)
+            + row('🐔 親子三代', cook.sandai)
             + row('🧄 にんにくゴロゴロ', cook.ninniku)
 
             + section('⚔️ バトル')
@@ -1335,7 +1337,7 @@ function playerNameLink(pid, name, backKey) {
     return '<span onclick="showPlayerDetail(decodeURIComponent(\'' + arg + '\'), \'' + back + '\')" style="cursor:pointer;color:#2980b9;text-decoration:underline;">' + adminEsc(name) + '</span>';
 }
 // 特殊カレーレベル（ゲーム側 CURRY_LV_DEFS / CURRY_LV_LEGACY_EXP と同じ設定）
-const CURRY_DETAIL_FLAGS = { wanpaku:'gotWanpaku', seafood:'gotSeafood', seed:'gotSeed', homerun:'gotHomerun', ratatouille:'gotRatatouille', illusion:'gotIllusion', kaitate:'gotKaiTate', poison:'gotPoison', tonton:'gotTonTonTon', margherita:'gotMargherita', sticky:'gotSticky', fluffyomelette:'gotFluffyOmelette', greencurry:'gotGreenCurry', cheese:'gotCheeseCurry', shrimp:'gotShrimpCurry', banana:'gotBananaCurry', hamburg:'gotHamburg', pine:'gotPine', keemamush:'gotKeemaMush', oden:'gotOden', potesara:'gotPotesara', poisonapple:'gotPoisonApple', ninniku:'gotNinniku', tricaviar:'gotTriCaviar', aori:'gotAori', kyoyasai:'gotKyoyasai' };
+const CURRY_DETAIL_FLAGS = { wanpaku:'gotWanpaku', seafood:'gotSeafood', seed:'gotSeed', homerun:'gotHomerun', ratatouille:'gotRatatouille', illusion:'gotIllusion', kaitate:'gotKaiTate', poison:'gotPoison', tonton:'gotTonTonTon', margherita:'gotMargherita', sticky:'gotSticky', fluffyomelette:'gotFluffyOmelette', greencurry:'gotGreenCurry', cheese:'gotCheeseCurry', shrimp:'gotShrimpCurry', banana:'gotBananaCurry', hamburg:'gotHamburg', pine:'gotPine', keemamush:'gotKeemaMush', oden:'gotOden', potesara:'gotPotesara', poisonapple:'gotPoisonApple', ninniku:'gotNinniku', tricaviar:'gotTriCaviar', aori:'gotAori', chana:'gotChana', sandai:'gotSandai', kyoyasai:'gotKyoyasai' };
 const CURRY_DETAIL_LEGACY_EXP = { seed: 20, wanpaku: 20, homerun: 15, seafood: 20, kaitate: 5 };
 const PLAYER_DETAIL_LV_TABLE = { 2:50, 3:100, 4:100, 5:150, 6:150, 7:200, 8:200, 9:200, 10:200, 11:250, 12:250, 13:250, 14:300, 15:300, 16:300, 17:350, 18:350, 19:350, 20:400 };
 function playerDetailCalcLv(exp) {
