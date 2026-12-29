@@ -5,8 +5,10 @@
 // ============================================================
 (function (root) {
     'use strict';
-    const SIZE = 8, DMG_PER_CELL = 10, START_HP = 3000, CURRY_BONUS = 1.2, PIECE_KINDS = 10;
+    const SIZE = 8, DMG_PER_CELL = 10, START_HP = 3000, CURRY_BONUS2 = 1.2, CURRY_BONUS3 = 1.4, PIECE_KINDS = 10;
     const DIRS = [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
+    // 特殊カレーのダメージ倍率：条件が2つの食材なら×1.2、3つの食材なら×1.4
+    const bonusOf = (len) => (len >= 3 ? CURRY_BONUS3 : CURRY_BONUS2);
     const inb = (r, c) => r >= 0 && r < SIZE && c >= 0 && c < SIZE;
     const opp = (c) => (c === 'B' ? 'W' : 'B');
 
@@ -67,21 +69,20 @@
             cache.set(key, res);
             return res;
         }
-        // 並び（起点→…→置いたマス）を起点側から順に見て、重ならないように特殊カレーを拾う。
-        // 各位置で「2つの並び」を先に、次に「3つの並び」を試す（例：タマゴ・チーズ・チーズ・チーズなら、先頭のふわとろオムが優先される）
+        // 並び（起点→…→置いたマス）から、重ならないように特殊カレーを拾う。
+        // 先に「連続2マス」を起点側から順に全部見て、使われなかったマスで「連続3マス」を見る（余計な食材が混ざって倍率が上がらないように、小さい並びを優先）。
+        // 例：タマゴ・チーズ・チーズ・チーズ(・チーズ)なら、先頭のふわとろオム(2マス)が先に成立し、残りのチーズ3つでチーズまみれ(3マス)になる
         function findCurries(items) {
-            const out = [];
-            let i = 0;
-            while (i < items.length) {
-                let hit = null;
-                for (let size = 2; size <= 3 && !hit; size++) {
-                    if (i + size > items.length) break;
+            const used = items.map(() => false), out = [];
+            for (let size = 2; size <= 3; size++) {
+                for (let i = 0; i + size <= items.length; i++) {
+                    let free = true; for (let k = i; k < i + size; k++) if (used[k]) { free = false; break; }
+                    if (!free) continue;
                     const id = identify(items.slice(i, i + size));
-                    if (id) hit = { key: id.key, name: id.name, image: id.image, start: i, len: size };
+                    if (id) { for (let k = i; k < i + size; k++) used[k] = true; out.push({ key: id.key, name: id.name, image: id.image, start: i, len: size, bonus: bonusOf(size) }); }
                 }
-                if (hit) { out.push(hit); i += hit.len; } else i++;
             }
-            return out;
+            return out.sort((x, y) => x.start - y.start);
         }
         return { identify, findCurries };
     }
@@ -98,7 +99,8 @@
             const cells = seq.concat([[r, c]]);
             judge.findCurries(items).forEach(function (h) { curries.push(Object.assign({}, h, { cells: cells.slice(h.start, h.start + h.len) })); });
         });
-        const mult = Math.pow(CURRY_BONUS, curries.length);
+        let mult = 1; curries.forEach(function (cu) { mult *= cu.bonus; });
+        mult = Math.round(mult * 10000) / 10000;
         return { r, c, lines, flipped, curries, mult, damage: Math.round(flipped * DMG_PER_CELL * mult) };
     }
     function applyMove(board, mv, color, piece) {
@@ -128,7 +130,7 @@
         const b = hpB - nw * DMG_PER_CELL, w = hpW - nb * DMG_PER_CELL;
         return { hpB: b, hpW: w, dmgToB: nw * DMG_PER_CELL, dmgToW: nb * DMG_PER_CELL, winner: b > w ? 'B' : (w > b ? 'W' : null) };
     }
-    const api = { SIZE, DMG_PER_CELL, START_HP, CURRY_BONUS, PIECE_KINDS, DIRS, opp, newBoard, cloneBoard, setupBoard, getFlipLines, validMoves, countColor, isFull,
+    const api = { SIZE, DMG_PER_CELL, START_HP, CURRY_BONUS2, CURRY_BONUS3, bonusOf, PIECE_KINDS, DIRS, opp, newBoard, cloneBoard, setupBoard, getFlipLines, validMoves, countColor, isFull,
         makeCurryJudge, evaluateMove, applyMove, chooseBestMove, drawPieces, finalResult };
     if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.RVLogic = api;
 })(typeof window !== 'undefined' ? window : this);

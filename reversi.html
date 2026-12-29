@@ -37,21 +37,21 @@ h1{font-size:20px;text-align:center;margin:8px 0 4px;color:#ffd27a;letter-spacin
 .minirow .m{width:30px;height:30px;background:#fdf3e1;border-radius:5px;display:flex;align-items:center;justify-content:center}
 .minirow .m img{width:24px;height:24px;object-fit:contain}
 #boardWrap{position:relative;margin:6px auto;width:100%}
-#board{display:grid;grid-template-columns:repeat(8,1fr);gap:2px;background:#2a170c;padding:3px;border-radius:8px;aspect-ratio:1/1}
+#board{-webkit-touch-callout:none;display:grid;grid-template-columns:repeat(8,1fr);gap:2px;background:#2a170c;padding:3px;border-radius:8px;aspect-ratio:1/1}
 .cell{position:relative;border-radius:3px;display:flex;align-items:center;justify-content:center;overflow:hidden;transition:background-color .35s;aspect-ratio:1/1}
-.cell.B{background:#8b5a2b}.cell.W{background:#fff8e7}.cell.E{background:#a8885f}
+.cell.B{background:#8b5a2b}.cell.W{background:#fff8e7}.cell.E{background:#1b6b3a}
 .cell img{width:82%;height:82%;object-fit:contain;pointer-events:none}
 .cell .emo{font-size:20px}
-.cell.valid{background:#c9a56e;cursor:pointer}
-.cell.valid::after{content:"";position:absolute;width:30%;height:30%;border-radius:50%;background:rgba(255,255,255,.55)}
+.cell.valid{background:#2f9a55;cursor:pointer;-webkit-touch-callout:none}
+.cell.valid::after{content:"";position:absolute;width:30%;height:30%;border-radius:50%;background:rgba(255,255,255,.7)}
 .cell.flip{animation:flipA .45s}
 @keyframes flipA{0%{transform:scale(1)}50%{transform:scale(.1,1)}100%{transform:scale(1)}}
 .cell.put{animation:putA .3s}
 @keyframes putA{0%{transform:scale(1.6);opacity:.2}100%{transform:scale(1);opacity:1}}
 .cell.glow{box-shadow:inset 0 0 0 3px #ffd700,0 0 10px #ffd700;z-index:2}
 #status{text-align:center;font-size:13px;min-height:20px;margin:2px 0;color:#ffd27a;font-weight:bold}
-.pop{position:absolute;font-size:22px;font-weight:bold;color:#fff;text-shadow:0 0 4px #c0392b,0 2px 0 #c0392b,2px 0 0 #c0392b,-2px 0 0 #c0392b;animation:popA 1.1s forwards;pointer-events:none;z-index:50;left:60px;top:0}
-@keyframes popA{0%{transform:translateY(10px) scale(.6);opacity:0}20%{transform:translateY(-6px) scale(1.3);opacity:1}100%{transform:translateY(-34px) scale(1);opacity:0}}
+.pop{position:absolute;left:50%;top:50%;font-size:46px;font-weight:bold;color:#fff;white-space:nowrap;text-shadow:0 0 6px #c0392b,0 3px 0 #c0392b,3px 0 0 #c0392b,-3px 0 0 #c0392b,0 -3px 0 #c0392b;animation:popA 1.3s forwards;pointer-events:none;z-index:50}
+@keyframes popA{0%{transform:translate(-50%,-30%) scale(.5);opacity:0}20%{transform:translate(-50%,-70%) scale(1.3);opacity:1}70%{transform:translate(-50%,-80%) scale(1);opacity:1}100%{transform:translate(-50%,-130%) scale(1);opacity:0}}
 #fx{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;background:rgba(20,8,0,.78);z-index:100;text-align:center}
 #fx.show{display:flex;animation:fxIn .3s}
 @keyframes fxIn{from{opacity:0}to{opacity:1}}
@@ -67,6 +67,14 @@ h1{font-size:20px;text-align:center;margin:8px 0 4px;color:#ffd27a;letter-spacin
 #result .big{font-size:30px;font-weight:bold;color:#ffd27a;margin-bottom:8px}
 #toast{position:fixed;left:50%;top:38%;transform:translateX(-50%);background:rgba(0,0,0,.8);color:#fff;padding:10px 18px;border-radius:20px;font-size:14px;z-index:130;display:none}
 .hidden{display:none!important}
+.card10{perspective:600px;height:76px;position:relative}
+.card10 .in{position:absolute;inset:0;transition:transform .5s;transform-style:preserve-3d}
+.card10.open .in{transform:rotateY(180deg)}
+.card10 .f,.card10 .b{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.card10 .b{background:repeating-linear-gradient(45deg,#8b2d1d,#8b2d1d 6px,#a8402b 6px,#a8402b 12px);border:2px solid #ffd27a;font-size:22px}
+.card10 .f{background:#fdf3e1;color:#3b2314;transform:rotateY(180deg);font-size:10px;line-height:1.2;text-align:center}
+.card10 .f img{width:38px;height:38px;object-fit:contain;display:block;margin:0 auto 2px}
+#surBtn{display:block;margin:6px auto 0;padding:6px 18px;border:1px solid #d9c3a0;background:transparent;color:#d9c3a0;border-radius:16px;font-size:12px}
 .small{font-size:11px;color:#d9c3a0}
 </style>
 </head>
@@ -79,10 +87,10 @@ h1{font-size:20px;text-align:center;margin:8px 0 4px;color:#ffd27a;letter-spacin
     <div class="card">
       <h2>あなたの駒（10種）</h2>
       <div class="pgrid" id="setupPieces"></div>
-      <button class="btn sub2" id="rerollBtn">🔄 引き直す（あと1回）</button>
+      <button class="btn sub2" id="rerollBtn">🃏 駒を引く</button>
     </div>
     <div class="card small" id="setupInfo"></div>
-    <button class="btn" id="startBtn">この駒で始める</button>
+    <button class="btn" id="startBtn" disabled>この駒で始める</button>
   </div>
   <!-- 対戦画面 -->
   <div id="game" class="hidden">
@@ -92,7 +100,6 @@ h1{font-size:20px;text-align:center;margin:8px 0 4px;color:#ffd27a;letter-spacin
         <div class="hpbar"><div class="hpfill" id="pcHpFill"></div></div><div class="hptxt" id="pcHpTxt"></div></div>
       <div class="nextbox" id="pcNext"><div class="pc" id="pcNextPc"></div>次の駒</div>
     </div>
-    <div class="minirow" id="pcPieces"></div>
     <div id="status"></div>
     <div id="boardWrap"><div id="board"></div></div>
     <div class="minirow" id="myPieces"></div>
@@ -102,6 +109,7 @@ h1{font-size:20px;text-align:center;margin:8px 0 4px;color:#ffd27a;letter-spacin
         <div class="hpbar"><div class="hpfill" id="myHpFill"></div></div><div class="hptxt" id="myHpTxt"></div></div>
       <div class="nextbox" id="myNext"><div class="pc" id="myNextPc"></div>次の駒</div>
     </div>
+    <button id="surBtn">🏳️ 降参する</button>
   </div>
 </div>
 <div id="fx"></div>
