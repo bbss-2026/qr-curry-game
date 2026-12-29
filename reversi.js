@@ -9,7 +9,22 @@
     const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     const params = new URLSearchParams(location.search);
     const DEV_ALL = params.get('all') === '1';
-    const PC_PROFILE = { name: 'マハラジャ', icon: 'botimage/bot05.png' }; // 開発中の仮設定
+    // 対戦相手（ai: best=一番ダメージの大きい手／random=完全ランダム／reversi=リバーシの定石）
+    const OPPONENTS = [
+        { id: 'maharaja', name: 'マハラジャ', icon: 'botimage/bot05.png', ai: 'best' },
+        { id: 'takashi', name: 'タカシ', icon: 'botimage/bot01.png', ai: 'random' },
+        { id: 'leon', name: 'レオン', icon: 'botimage/bot02.png', ai: 'reversi' }
+    ];
+    let PC_PROFILE = OPPONENTS[0];
+    function chooseOpp(i) {
+        PC_PROFILE = OPPONENTS[i];
+        document.querySelectorAll('#oppSelect .opp').forEach(function (el, k) { if (k === i) el.classList.add('sel'); else el.classList.remove('sel'); });
+    }
+    function buildOppSelect() {
+        $('oppSelect').innerHTML = OPPONENTS.map(function (o) { return '<div class="opp"><img src="' + o.icon + '" alt="">' + o.name + '</div>'; }).join('');
+        document.querySelectorAll('#oppSelect .opp').forEach(function (el, k) { el.onclick = function () { se('sound/punipuni.mp3'); chooseOpp(k); }; });
+        chooseOpp(OPPONENTS.indexOf(PC_PROFILE));
+    }
     const MY = 'me', PC = 'pc';
 
     function ls(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
@@ -75,7 +90,7 @@
         $('setupInfo').innerHTML = '「駒を引く」で今回使う食材10種が決まります。引き直したいカードを選んで「選択カードを引き直す」を押すと、選んだカードだけが入れ替わります。引き直しは5回までです。2回目以降の引き直しは、開始HPが減ります。<br>図鑑に登録済みの特殊カレーができると、ダメージボーナスがつきます。'
             + (DEV_ALL ? '<br>【開発】全特殊カレー登録済み扱い' : '');
         $('setup').classList.remove('hidden'); $('game').classList.add('hidden'); $('result').classList.remove('show');
-        buildCards(); updateSetupButtons();
+        buildCards(); buildOppSelect(); updateSetupButtons();
     }
     $('rerollBtn').onclick = async function () {
         if (drawBusy) return;
@@ -139,7 +154,7 @@
         [['myBadge', MY], ['pcBadge', PC]].forEach(function (x) { const b = $(x[0]); b.className = 'badge ' + color[x[1]]; b.textContent = color[x[1]] === 'B' ? '茶（先攻）' : '白（後攻）'; });
         $('myPieces').innerHTML = myPieces.map(function (n) { return '<div class="m" title="' + n + '">' + icoHtml(n) + '</div>'; }).join('');
         buildBoard(); renderAll();
-        toast(iFirst ? 'あなたが先攻（茶）です' : 'マハラジャが先攻（茶）です', 1500);
+        toast(iFirst ? 'あなたが先攻（茶）です' : PC_PROFILE.name + 'が先攻（茶）です', 1500);
         setTimeout(nextTurn, 1100);
     }
     function buildBoard() {
@@ -197,14 +212,14 @@
         if (L.isFull(board)) return endGame();
         if (moves.length === 0) {
             if (L.validMoves(board, L.opp(turn)).length === 0) return endGame();
-            toast((sideOfColor(turn) === MY ? 'あなた' : 'マハラジャ') + 'は置ける場所がないのでパス', 1500);
+            toast((sideOfColor(turn) === MY ? 'あなた' : PC_PROFILE.name) + 'は置ける場所がないのでパス', 1500);
             turn = L.opp(turn); await sleep(1500); return nextTurn();
         }
         if (sideOfColor(turn) === MY) {
             $('status').textContent = 'あなたの番：光っているマスをタップ'; showValid(); busy = false;
         } else {
-            busy = true; $('status').textContent = 'マハラジャが考え中…'; await sleep(900);
-            const piece = nextP[PC]; const mv = L.chooseBestMove(board, turn, piece, judge);
+            busy = true; $('status').textContent = PC_PROFILE.name + 'が考え中…'; await sleep(900);
+            const piece = nextP[PC]; const mv = (PC_PROFILE.ai === 'random' ? L.chooseRandomMove : PC_PROFILE.ai === 'reversi' ? L.chooseReversiMove : L.chooseBestMove)(board, turn, piece, judge);
             await playMove(mv, PC, piece);
         }
     }

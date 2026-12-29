@@ -144,6 +144,33 @@
         });
         return best.length ? best[Math.floor(rnd() * best.length)] : null;
     }
+    // 完全ランダム：置ける場所からでたらめに選ぶ
+    function chooseRandomMove(board, color, piece, judge, rnd) {
+        rnd = rnd || Math.random;
+        const ms = validMoves(board, color); if (!ms.length) return null;
+        const m = ms[Math.floor(rnd() * ms.length)];
+        return evaluateMove(board, m[0], m[1], color, piece, judge);
+    }
+    // リバーシとしての行動：定石（角を取る・角の隣は避ける・辺を好む）で選び、同点なら多く裏返せる手
+    const POS_W = [[100,-20,10,5,5,10,-20,100],[-20,-50,-2,-2,-2,-2,-50,-20],[10,-2,1,1,1,1,-2,10],[5,-2,1,0,0,1,-2,5],[5,-2,1,0,0,1,-2,5],[10,-2,1,1,1,1,-2,10],[-20,-50,-2,-2,-2,-2,-50,-20],[100,-20,10,5,5,10,-20,100]];
+    function reversiScore(board, r, c) {
+        let w = POS_W[r][c];
+        // 角がすでに埋まっているなら、その隣は危険ではない
+        const cr = r < 4 ? 0 : 7, cc = c < 4 ? 0 : 7;
+        const nearCorner = (Math.abs(r - cr) <= 1 && Math.abs(c - cc) <= 1) && !(r === cr && c === cc);
+        if (nearCorner && board[cr][cc]) w = 5;
+        return w;
+    }
+    function chooseReversiMove(board, color, piece, judge, rnd) {
+        rnd = rnd || Math.random;
+        let best = [], bestScore = -Infinity;
+        validMoves(board, color).forEach(function (m) {
+            const ev = evaluateMove(board, m[0], m[1], color, piece, judge);
+            const sc = reversiScore(board, m[0], m[1]) + ev.flipped * 0.5;
+            if (sc > bestScore) { bestScore = sc; best = [ev]; } else if (sc === bestScore) best.push(ev);
+        });
+        return best.length ? best[Math.floor(rnd() * best.length)] : null;
+    }
     // 食材10種の抽選（重複なし）
     function drawPieces(pool, rnd) {
         rnd = rnd || Math.random;
@@ -158,6 +185,6 @@
         return { hpB: b, hpW: w, dmgToB: nw * DMG_PER_CELL, dmgToW: nb * DMG_PER_CELL, winner: b > w ? 'B' : (w > b ? 'W' : null) };
     }
     const api = { SIZE, DMG_PER_CELL, START_HP, startHpFor, TRIGGER_RATE, CURRY_BONUS2, CURRY_BONUS3, bonusOf, PIECE_KINDS, DIRS, opp, newBoard, cloneBoard, setupBoard, getFlipLines, validMoves, countColor, isFull,
-        makeCurryJudge, evaluateMove, applyMove, chooseBestMove, drawPieces, finalResult };
+        makeCurryJudge, evaluateMove, applyMove, chooseBestMove, chooseRandomMove, chooseReversiMove, reversiScore, drawPieces, finalResult };
     if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.RVLogic = api;
 })(typeof window !== 'undefined' ? window : this);
