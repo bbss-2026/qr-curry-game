@@ -8,7 +8,16 @@
     const SIZE = 8, DMG_PER_CELL = 10, START_HP = 3000, CURRY_BONUS2 = 1.2, CURRY_BONUS3 = 1.4, PIECE_KINDS = 10;
     const DIRS = [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
     // 特殊カレーのダメージ倍率：条件が2つの食材なら×1.2、3つの食材なら×1.4
-    const bonusOf = (len) => (len >= 3 ? CURRY_BONUS3 : CURRY_BONUS2);
+    // 個別指定：同じ食材3つの特殊カレー×1.6、わんぱく×1.5、3匹のわんぱく兄弟×1.7
+    const BONUS_BY_KEY = { tonton: 1.7, wanpaku: 1.5, cheese: 1.6, shrimp: 1.6, banana: 1.6, ninniku: 1.6 };
+    const bonusOf = (len, key) => (key && BONUS_BY_KEY[key]) || (len >= 3 ? CURRY_BONUS3 : CURRY_BONUS2);
+    // 特殊カレー固有の効果（プレイヤーに見せる説明には載せない）
+    // halve=次の敵の攻撃を半減／miss=次の敵の攻撃が50%でミス／guard=次の敵の攻撃を50%で無効／heal=HP+50／plus=ダメージ+30／extra=敵の次のターンを飛ばしてもう一度
+    const EFFECT_BY_KEY = { fluffyomelette: 'halve', tricaviar: 'halve', ratatouille: 'halve', potesara: 'halve', illusion: 'miss', kaitate: 'guard',
+        seafood: 'heal', poison: 'plus', poisonapple: 'plus', sticky: 'extra', banana: 'extra' };
+    const HEAL_AMOUNT = 50, PLUS_AMOUNT = 30, TRIGGER_RATE = 0.5;
+    // 開始HP：引き直し1回目は無料、2回目から1回につき-500
+    const startHpFor = (rerolls) => START_HP - 500 * Math.max(0, rerolls - 1);
     const inb = (r, c) => r >= 0 && r < SIZE && c >= 0 && c < SIZE;
     const opp = (c) => (c === 'B' ? 'W' : 'B');
 
@@ -51,6 +60,13 @@
     // core: RV_CORE（本編から抜き出した判定）、isRegistered(catalogEntry): 図鑑登録済みか
     function makeCurryJudge(core, isRegistered) {
         const cache = new Map();
+        // 複数の特殊カレーの条件に当てはまるときの優先順（条件が厳しい・固有のものを先に。本編は一部を乱択だが、リバーシでは固定）
+        const PRIORITY = ['poisonapple','tonton','tricaviar','kyoyasai','hamburg','keemamush','oden','chana','gatling','sandai','potesara','aori','ninniku','poison',
+            'ratatouille','kaitate','greencurry','fluffyomelette','margherita','sticky','illusion','cheese','shrimp','banana','pine','wanpaku','homerun','seed','seafood'];
+        const ordered = core.SPECIAL_CURRY_CATALOG.slice().sort(function (a, b) {
+            const ia = PRIORITY.indexOf(a.key), ib = PRIORITY.indexOf(b.key);
+            return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib);
+        });
         // 並び（2〜3個の食材）が、図鑑登録済みの特殊カレーの条件に当てはまるか。当てはまればカレー情報を返す
         function identify(items) {
             const key = items.join('|');
@@ -61,7 +77,7 @@
                 core.SPECIAL_CURRY_CATALOG.forEach(function (e) { if (e.key !== 'gold' && cur[e.skillFlag]) { flags.add(e.key); if (!sample[e.key]) sample[e.key] = cur; } });
             }
             let res = null;
-            for (const e of core.SPECIAL_CURRY_CATALOG) {
+            for (const e of ordered) {
                 if (e.key === 'gold' || !flags.has(e.key) || !isRegistered(e)) continue;
                 res = { key: e.key, name: e.name, image: core.getCurryImage(sample[e.key]) };
                 break;
@@ -69,20 +85,26 @@
             cache.set(key, res);
             return res;
         }
-        // 並び（起点→…→置いたマス）から、重ならないように特殊カレーを拾う。
-        // 先に「連続2マス」を起点側から順に全部見て、使われなかったマスで「連続3マス」を見る（余計な食材が混ざって倍率が上がらないように、小さい並びを優先）。
-        // 例：タマゴ・チーズ・チーズ・チーズ(・チーズ)なら、先頭のふわとろオム(2マス)が先に成立し、残りのチーズ3つでチーズまみれ(3マス)になる
+        // 並び（起点→…→置いたマス）を起点側から順に見て、重ならないように特殊カレーを拾う。
+        // 各位置で、まず「本当に3つ必要な連続3マス」（その中の連続2マスだけでも同じカレーになるものは除く）を見て、なければ連続2マスを見る。
+        // 例：タマゴ・チーズ・チーズ・チーズ(・チーズ)なら、先頭のふわとろオム(2マス)が先に成立し、残りのチーズ3つでチーズまみれ(3マス)になる。
+        // 例：〇・タマゴ・チーズ のように無関係な食材が混ざっても、ふわとろオムは2マスの扱い（倍率が上がらない）
         function findCurries(items) {
-            const used = items.map(() => false), out = [];
-            for (let size = 2; size <= 3; size++) {
-                for (let i = 0; i + size <= items.length; i++) {
-                    let free = true; for (let k = i; k < i + size; k++) if (used[k]) { free = false; break; }
-                    if (!free) continue;
-                    const id = identify(items.slice(i, i + size));
-                    if (id) { for (let k = i; k < i + size; k++) used[k] = true; out.push({ key: id.key, name: id.name, image: id.image, start: i, len: size, bonus: bonusOf(size) }); }
+            const out = [];
+            let i = 0;
+            while (i < items.length) {
+                let hit = null;
+                if (i + 3 <= items.length) {
+                    const id3 = identify(items.slice(i, i + 3));
+                    if (id3) {
+                        const sub1 = identify(items.slice(i, i + 2)), sub2 = identify(items.slice(i + 1, i + 3));
+                        if (!(sub1 && sub1.key === id3.key) && !(sub2 && sub2.key === id3.key)) hit = { id: id3, len: 3 };
+                    }
                 }
+                if (!hit && i + 2 <= items.length) { const id2 = identify(items.slice(i, i + 2)); if (id2) hit = { id: id2, len: 2 }; }
+                if (hit) { out.push({ key: hit.id.key, name: hit.id.name, image: hit.id.image, start: i, len: hit.len, bonus: bonusOf(hit.len, hit.id.key) }); i += hit.len; } else i++;
             }
-            return out.sort((x, y) => x.start - y.start);
+            return out;
         }
         return { identify, findCurries };
     }
@@ -101,7 +123,12 @@
         });
         let mult = 1; curries.forEach(function (cu) { mult *= cu.bonus; });
         mult = Math.round(mult * 10000) / 10000;
-        return { r, c, lines, flipped, curries, mult, damage: Math.round(flipped * DMG_PER_CELL * mult) };
+        const fx = { halve: false, miss: false, guard: false, heal: 0, plus: 0, extra: false };
+        curries.forEach(function (cu) {
+            const e = EFFECT_BY_KEY[cu.key];
+            if (e === 'heal') fx.heal += HEAL_AMOUNT; else if (e === 'plus') fx.plus += PLUS_AMOUNT; else if (e) fx[e] = true;
+        });
+        return { r, c, lines, flipped, curries, mult, fx, damage: Math.round(flipped * DMG_PER_CELL * mult) + fx.plus };
     }
     function applyMove(board, mv, color, piece) {
         board[mv.r][mv.c] = { c: color, f: piece };
@@ -130,7 +157,7 @@
         const b = hpB - nw * DMG_PER_CELL, w = hpW - nb * DMG_PER_CELL;
         return { hpB: b, hpW: w, dmgToB: nw * DMG_PER_CELL, dmgToW: nb * DMG_PER_CELL, winner: b > w ? 'B' : (w > b ? 'W' : null) };
     }
-    const api = { SIZE, DMG_PER_CELL, START_HP, CURRY_BONUS2, CURRY_BONUS3, bonusOf, PIECE_KINDS, DIRS, opp, newBoard, cloneBoard, setupBoard, getFlipLines, validMoves, countColor, isFull,
+    const api = { SIZE, DMG_PER_CELL, START_HP, startHpFor, TRIGGER_RATE, CURRY_BONUS2, CURRY_BONUS3, bonusOf, PIECE_KINDS, DIRS, opp, newBoard, cloneBoard, setupBoard, getFlipLines, validMoves, countColor, isFull,
         makeCurryJudge, evaluateMove, applyMove, chooseBestMove, drawPieces, finalResult };
     if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.RVLogic = api;
 })(typeof window !== 'undefined' ? window : this);

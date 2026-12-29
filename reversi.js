@@ -47,46 +47,64 @@
         return '<img src="' + m.icon + '" alt="" onerror="this.outerHTML=\'<span class=emo>' + m.emoji + '</span>\'">';
     }
 
-    // ---- 準備画面（裏返しのカード10枚を「駒を引く」で1枚ずつ捲る。引き直しは1回だけ） ----
-    let myPieces = [], pcPieces = [], pool = [], drawState = 0, drawBusy = false; // 0=未抽選 1=抽選済み(引き直し可) 2=引き直し済み
+    // ---- 準備画面（裏返しのカード10枚を「駒を引く」で1枚ずつ捲る。引き直したいカードを選んで最大5回まで引き直せる） ----
+    const MAX_REROLL = 5;
+    let myPieces = [], pcPieces = [], pool = [], rerolls = 0, drawn = false, drawBusy = false, selected = new Set();
     function buildCards() {
         $('setupPieces').innerHTML = Array.from({ length: L.PIECE_KINDS }, function () { return '<div class="card10"><div class="in"><div class="b">🍛</div><div class="f"></div></div></div>'; }).join('');
+        cardEls().forEach(function (el, i) { el.onclick = function () { toggleSel(i); }; });
     }
     function cardEls() { return Array.prototype.slice.call(document.querySelectorAll('#setupPieces .card10')); }
-    function fillCards() {
-        cardEls().forEach(function (el, i) { const n = myPieces[i]; el.querySelector('.f').innerHTML = n ? icoHtml(n) + n : ''; });
-    }
-    async function revealCards() {
-        const els = cardEls();
-        for (let i = 0; i < els.length; i++) { els[i].classList.add('open'); se('sound/pirorin.mp3'); await sleep(260); }
-        await sleep(300);
+    function fillCard(i) { const el = cardEls()[i], n = myPieces[i]; el.querySelector('.f').innerHTML = n ? icoHtml(n) + n : ''; }
+    function toggleSel(i) {
+        if (!drawn || drawBusy || rerolls >= MAX_REROLL) return;
+        const el = cardEls()[i];
+        if (selected.has(i)) { selected.delete(i); el.classList.remove('sel'); } else { selected.add(i); el.classList.add('sel'); }
+        se('sound/punipuni.mp3'); updateSetupButtons();
     }
     function updateSetupButtons() {
-        const rb = $('rerollBtn'), sb = $('startBtn');
-        rb.textContent = drawState === 0 ? '🃏 駒を引く' : (drawState === 1 ? '🔄 引き直す（あと1回）' : '🔄 引き直し済み');
-        rb.disabled = drawBusy || drawState === 2; sb.disabled = drawBusy || drawState === 0;
+        const rb = $('rerollBtn'), sb = $('startBtn'), left = MAX_REROLL - rerolls;
+        $('startHp').textContent = '開始HP ' + L.startHpFor(rerolls);
+        if (!drawn) rb.textContent = '🃏 駒を引く';
+        else if (left <= 0) rb.textContent = '引き直し上限（5回）';
+        else rb.textContent = '選択カードを引き直す（あと' + left + '回' + (rerolls === 0 ? '・ペナルティなし' : '・開始HP-500') + '）';
+        rb.disabled = drawBusy || (drawn && (left <= 0 || selected.size === 0)); sb.disabled = drawBusy || !drawn;
     }
     function initSetup() {
-        pool = buildPool(); drawState = 0; drawBusy = false; myPieces = []; pcPieces = L.drawPieces(pool);
-        $('setupInfo').innerHTML = '「駒を引く」で今回使う食材10種が決まります。引き直しは1回だけできます。駒は毎回この10種からランダムに置かれます。<br>図鑑に登録済みの特殊カレーができると、ダメージボーナス（2つの食材で×1.2、3つの食材で×1.4）がつきます。'
+        pool = buildPool(); rerolls = 0; drawn = false; drawBusy = false; myPieces = []; selected = new Set(); pcPieces = L.drawPieces(pool);
+        $('setupInfo').innerHTML = '「駒を引く」で今回使う食材10種が決まります。引き直したいカードを選んで「選択カードを引き直す」を押すと、選んだカードだけが入れ替わります。引き直しは5回までです。2回目以降の引き直しは、開始HPが減ります。<br>図鑑に登録済みの特殊カレーができると、ダメージボーナスがつきます。'
             + (DEV_ALL ? '<br>【開発】全特殊カレー登録済み扱い' : '');
         $('setup').classList.remove('hidden'); $('game').classList.add('hidden'); $('result').classList.remove('show');
         buildCards(); updateSetupButtons();
     }
     $('rerollBtn').onclick = async function () {
-        if (drawBusy || drawState === 2) return;
+        if (drawBusy) return;
+        if (drawn && (rerolls >= MAX_REROLL || selected.size === 0)) return;
         drawBusy = true; updateSetupButtons();
-        if (drawState === 1) { cardEls().forEach(function (el) { el.classList.remove('open'); }); se('sound/punipuni.mp3'); await sleep(650); }
-        myPieces = L.drawPieces(pool); fillCards();
-        await revealCards();
-        drawState = drawState === 0 ? 1 : 2; drawBusy = false; updateSetupButtons();
+        const els = cardEls();
+        if (!drawn) {
+            myPieces = L.drawPieces(pool); els.forEach(function (_, i) { fillCard(i); });
+            for (let i = 0; i < els.length; i++) { els[i].classList.add('open'); se('sound/pirorin.mp3'); await sleep(260); }
+            drawn = true;
+        } else {
+            const idx = Array.from(selected).sort(function (a, b) { return a - b; });
+            const kept = myPieces.filter(function (_, i) { return !selected.has(i); });
+            let cand = pool.filter(function (n) { return kept.indexOf(n) === -1 && idx.map(function (i) { return myPieces[i]; }).indexOf(n) === -1; });
+            if (cand.length < idx.length) cand = pool.filter(function (n) { return kept.indexOf(n) === -1; });
+            const fresh = L.drawPieces(cand).slice(0, idx.length);
+            idx.forEach(function (i) { els[i].classList.remove('open', 'sel'); }); se('sound/punipuni.mp3'); await sleep(650);
+            idx.forEach(function (i, k) { if (fresh[k]) myPieces[i] = fresh[k]; fillCard(i); });
+            for (let k = 0; k < idx.length; k++) { els[idx[k]].classList.add('open'); se('sound/pirorin.mp3'); await sleep(260); }
+            selected = new Set(); rerolls++;
+        }
+        await sleep(250); drawBusy = false; updateSetupButtons();
     };
-    $('startBtn').onclick = function () { if (drawBusy || drawState === 0) return; se('sound/battlese.mp3'); startGame(); };
+    $('startBtn').onclick = function () { if (drawBusy || !drawn) return; se('sound/battlese.mp3'); startGame(); };
     $('againBtn').onclick = function () { initSetup(); };
     $('backBtn').onclick = function () { location.href = 'game.html'; };
 
     // ---- 対戦 ----
-    let board, hp, color, turn, nextP, busy, over, curryCount;
+    let board, hp, maxHp, color, turn, nextP, busy, over, curryCount, defEff;
     let pressTimer = null, suppressTapUntil = 0, lastTouchAt = 0, previewOn = false, savedStatus = '';
     function showPreview(r, c) {
         if (busy || over || sideOfColor(turn) !== MY) return false;
@@ -109,7 +127,7 @@
     function drawNext(side) { const a = side === MY ? myPieces : pcPieces; nextP[side] = a[Math.floor(Math.random() * a.length)]; }
 
     function startGame() {
-        board = L.newBoard(); hp = { me: L.START_HP, pc: L.START_HP }; over = false; busy = false; curryCount = 0; surrendered = false;
+        board = L.newBoard(); maxHp = { me: L.startHpFor(rerolls), pc: L.START_HP }; hp = { me: maxHp.me, pc: maxHp.pc }; defEff = { me: {}, pc: {} }; over = false; busy = false; curryCount = 0; surrendered = false;
         const iFirst = Math.random() < 0.5;
         color = { me: iFirst ? 'B' : 'W', pc: iFirst ? 'W' : 'B' };
         const piecesByColor = {}; piecesByColor[color.me] = myPieces; piecesByColor[color.pc] = pcPieces;
@@ -150,9 +168,9 @@
     }
     function renderHp() {
         [[MY, 'my'], [PC, 'pc']].forEach(function (x) {
-            const v = Math.max(0, hp[x[0]]), pct = v / L.START_HP * 100, f = $(x[1] + 'HpFill');
+            const v = Math.max(0, hp[x[0]]), pct = v / maxHp[x[0]] * 100, f = $(x[1] + 'HpFill');
             f.style.width = pct + '%'; f.className = 'hpfill' + (pct <= 25 ? ' low' : pct <= 50 ? ' mid' : '');
-            $(x[1] + 'HpTxt').textContent = 'HP ' + v + ' / ' + L.START_HP;
+            $(x[1] + 'HpTxt').textContent = 'HP ' + v + ' / ' + maxHp[x[0]];
         });
     }
     function renderNext() {
@@ -166,8 +184,9 @@
         L.validMoves(board, turn).forEach(function (m) { $('c' + m[0] + '_' + m[1]).classList.add('valid'); });
     }
     function clearValid() { document.querySelectorAll('.cell.valid').forEach(function (d) { d.classList.remove('valid'); }); }
-    function damagePop(side, dmg, mult) {
-        const p = $(side === MY ? 'myPanel' : 'pcPanel'); const e = document.createElement('div'); e.className = 'pop'; e.textContent = '-' + dmg;
+    function damagePop(side, dmg, kind) {
+        const p = $(side === MY ? 'myPanel' : 'pcPanel'); const e = document.createElement('div');
+        e.className = 'pop' + (kind === 'heal' ? ' heal' : '') + (typeof dmg === 'string' ? ' sm' : ''); e.textContent = typeof dmg === 'string' ? dmg : (kind === 'heal' ? '+' + dmg : '-' + dmg);
         p.appendChild(e); setTimeout(function () { e.remove(); }, 1200);
     }
 
@@ -217,12 +236,23 @@
                 cu.cells.forEach(function (p) { $('c' + p[0] + '_' + p[1]).classList.remove('glow'); });
             }
         }
-        // ダメージ
-        hp[target] -= mv.damage; renderHp(); damagePop(target, mv.damage);
-        se(mv.curries.length ? 'punch.mp3' : 'punch.mp3');
+        // ダメージ（相手が前の手で得た防御効果：ミス／ガード／半減を、この攻撃に適用して使い切る）
+        let dmg = mv.damage, note = '';
+        const de = defEff[target]; defEff[target] = {};
+        if (de.miss && Math.random() < L.TRIGGER_RATE) { dmg = 0; note = 'MISS'; }
+        else if (de.guard && Math.random() < L.TRIGGER_RATE) { dmg = 0; note = 'GUARD'; }
+        else if (de.halve) { dmg = Math.round(dmg / 2); }
+        hp[target] -= dmg; renderHp();
+        if (note) { damagePop(target, note); se('sound/guard.mp3'); } else { damagePop(target, dmg); se('punch.mp3'); }
         await sleep(700);
+        // 特殊カレー固有の効果（回復・次の敵の攻撃への備え）
+        const fx = mv.fx;
+        if (fx.heal) { const before = hp[side]; hp[side] = Math.min(maxHp[side], hp[side] + fx.heal); renderHp(); damagePop(side, hp[side] - before, 'heal'); se('healing.mp3'); await sleep(700); }
+        if (fx.halve || fx.miss || fx.guard) { defEff[side] = { halve: !!(defEff[side].halve || fx.halve), miss: !!(defEff[side].miss || fx.miss), guard: !!(defEff[side].guard || fx.guard) }; }
         drawNext(side); renderNext();
         if (hp[target] <= 0) return endGame();
+        if (L.isFull(board)) return endGame();
+        if (fx.extra) { toast('もう一度ターン！', 1200); await sleep(1000); nextTurn(); return; }
         turn = L.opp(turn);
         if (L.isFull(board)) return endGame();
         nextTurn();

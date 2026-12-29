@@ -68,6 +68,11 @@ h1{font-size:20px;text-align:center;margin:8px 0 4px;color:#ffd27a;letter-spacin
 #toast{position:fixed;left:50%;top:38%;transform:translateX(-50%);background:rgba(0,0,0,.8);color:#fff;padding:10px 18px;border-radius:20px;font-size:14px;z-index:130;display:none}
 .hidden{display:none!important}
 .card10{perspective:600px;height:76px;position:relative}
+.card10.sel{outline:3px solid #ffd27a;border-radius:8px;transform:translateY(-3px)}
+.card10{cursor:pointer}
+.pop.heal{color:#caffd0;text-shadow:0 0 6px #1e8a3a,0 3px 0 #1e8a3a,3px 0 0 #1e8a3a,-3px 0 0 #1e8a3a,0 -3px 0 #1e8a3a}
+.pop.sm{font-size:34px}
+#startHp{text-align:center;font-size:15px;font-weight:bold;color:#ffd27a;margin:4px 0}
 .card10 .in{position:absolute;inset:0;transition:transform .5s;transform-style:preserve-3d}
 .card10.open .in{transform:rotateY(180deg)}
 .card10 .f,.card10 .b{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center}
@@ -87,6 +92,7 @@ h1{font-size:20px;text-align:center;margin:8px 0 4px;color:#ffd27a;letter-spacin
     <div class="card">
       <h2>あなたの駒（10種）</h2>
       <div class="pgrid" id="setupPieces"></div>
+      <div id="startHp"></div>
       <button class="btn sub2" id="rerollBtn">🃏 駒を引く</button>
     </div>
     <div class="card small" id="setupInfo"></div>
