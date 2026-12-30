@@ -47,7 +47,11 @@
         name: ls('qr_curry_pname') || 'プレイヤー',
         icon: (function () { const i = ls('selectedPlayerIcon'); if (!i) return 'myimageicon/mayimage01.png'; return (i.indexOf('/') === -1 && /^mayimage0[1-9]\.png$/.test(i)) ? 'myimageicon/' + i : i; })()
     };
-    const judge = L.makeCurryJudge(core, function (e) { return DEV_ALL || stats[e.statFlag] === true; });
+    const isReg = function (e) { return DEV_ALL || stats[e.statFlag] === true; };
+    const judge = L.makeCurryJudge(core, isReg);
+    // げそまきタコ助は、プレイヤーの図鑑に関係なく幻惑カレーを作れる
+    const judgeTako = L.makeCurryJudge(core, function (e) { return e.key === 'illusion' || isReg(e); });
+    const pcJudge = () => (PC_PROFILE.ai === 'illusion' ? judgeTako : judge);
 
     // ---- 音（本編の音源を流用。ミュート設定も本編と共通） ----
     const isMuted = () => ls('qr_muted') === '1'; // 本編と共通の設定（qr_muted）
@@ -253,7 +257,7 @@
             $('status').textContent = 'あなたの番：光っているマスをタップ'; showValid(); busy = false;
         } else {
             busy = true; $('status').textContent = PC_PROFILE.name + 'が考え中…'; await sleep(900);
-            let mv = L[OPP_MOVE[PC_PROFILE.ai]](board, turn, nextP[PC], judge);
+            let mv = L[OPP_MOVE[PC_PROFILE.ai]](board, turn, nextP[PC], pcJudge());
             if (ultDouble[PC]) { mv.damage *= 2; ultDouble[PC] = false; }
             await playMove(mv, PC, nextP[PC]);
         }
@@ -286,9 +290,9 @@
             else { // PCは、いま置けるマスで一番ダメージが大きくなる食材を選ぶ
                 let bestD = -1; pick = nextP[PC];
                 if (PC_PROFILE.ai === 'illusion') { // 幻惑カレーができる食材を最優先
-                    pcPieces.forEach(function (n) { const m = L.findIllusionMove(board, turn, n, judge); if (m && m.damage > bestD) { bestD = m.damage; pick = n; } });
+                    pcPieces.forEach(function (n) { const m = L.findIllusionMove(board, turn, n, pcJudge()); if (m && m.damage > bestD) { bestD = m.damage; pick = n; } });
                 }
-                if (bestD < 0) pcPieces.forEach(function (n) { const m = L.chooseBestMove(board, turn, n, judge); if (m && m.damage > bestD) { bestD = m.damage; pick = n; } });
+                if (bestD < 0) pcPieces.forEach(function (n) { const m = L.chooseBestMove(board, turn, n, pcJudge()); if (m && m.damage > bestD) { bestD = m.damage; pick = n; } });
             }
             nextP[side] = pick; renderNext();
             if (side === PC) { toast(PC_PROFILE.name + 'の食材チョイス！', 1300); await sleep(1300); }
@@ -334,7 +338,7 @@
         // ダメージ（相手が前の手で得た防御効果：ミス／ガード／半減を、この攻撃に適用して使い切る）
         let dmg = mv.damage, note = '', why = '';
         const de = defEff[target]; defEff[target] = {};
-        if (de.miss && Math.random() < L.TRIGGER_RATE) { dmg = 0; note = 'MISS'; why = de.miss + 'の効果で攻撃をミスさせた！'; }
+        if (de.miss && Math.random() < L.TRIGGER_RATE) { dmg = 0; note = 'MISS'; why = de.miss + 'の効果でミス！'; }
         else if (de.guard && Math.random() < L.TRIGGER_RATE) { dmg = 0; note = 'GUARD'; why = de.guard + 'でガード！'; }
         else if (de.halve) { dmg = Math.round(dmg / 2); why = de.halve + 'の効果でダメージ半減！'; }
         hp[target] -= dmg; renderHp();
@@ -345,13 +349,14 @@
         if (fx.plus) { await showEff((fx.src.plus || '毒') + 'の効果でダメージ+' + fx.plus + '！', 1200); }
         if (fx.heal) { const before = hp[side]; hp[side] = Math.min(maxHp[side], hp[side] + fx.heal); renderHp(); damagePop(side, hp[side] - before, 'heal'); se('healing.mp3'); await showEff((fx.src.heal || '海鮮') + 'の効果でHP+' + (hp[side] - before) + '回復！', 1300); }
         const own = defEff[side];
-        if (fx.halve) { own.halve = fx.src.halve; await showEff(fx.src.halve + 'の効果で次の相手の攻撃を半減！', 1300); }
-        if (fx.miss) { own.miss = fx.src.miss; await showEff(fx.src.miss + 'の効果で次の相手の攻撃がミスしやすくなった！', 1300); }
-        if (fx.guard) { own.guard = fx.src.guard; await showEff(fx.src.guard + 'で次の相手の攻撃をガードしやすくなった！', 1300); }
+        const owner = side === MY ? 'あなた' : PC_PROFILE.name, victim = side === MY ? PC_PROFILE.name : 'あなた';
+        if (fx.halve) { own.halve = fx.src.halve; await showEff('【' + owner + '】' + fx.src.halve + 'の効果で次に受けるダメージが半減！', 1400); }
+        if (fx.miss) { own.miss = fx.src.miss; await showEff('【' + owner + '】' + fx.src.miss + 'の効果で次の攻撃を受けにくくなった！', 1400); }
+        if (fx.guard) { own.guard = fx.src.guard; await showEff('【' + owner + '】' + fx.src.guard + 'で次の攻撃をガードしやすくなった！', 1400); }
         drawNext(side); renderNext();
         if (hp[target] <= 0) return endGame();
         if (L.isFull(board)) return endGame();
-        if (fx.extra) { await showEff((fx.src.extra || 'ネバネバ') + 'の効果で相手の番を飛ばして、もう一度ターン！', 1700); nextTurn(); return; }
+        if (fx.extra) { await showEff((fx.src.extra || 'ネバネバ') + 'の効果で' + victim + 'は1回休み！', 1700); nextTurn(); return; }
         turn = L.opp(turn);
         if (L.isFull(board)) return endGame();
         nextTurn();
