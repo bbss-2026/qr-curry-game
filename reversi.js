@@ -39,13 +39,17 @@
     const judge = L.makeCurryJudge(core, function (e) { return DEV_ALL || stats[e.statFlag] === true; });
 
     // ---- 音（本編の音源を流用。ミュート設定も本編と共通） ----
-    const muted = ls('qr_muted') === '1';
+    const isMuted = () => ls('qr_muted') === '1'; // 本編と共通の設定（qr_muted）
     const sePool = {};
     function se(src) {
-        if (muted) return;
+        if (isMuted()) return;
         try { let a = sePool[src]; if (!a) { a = sePool[src] = []; for (let i = 0; i < 3; i++) { const x = new Audio(src); x.volume = .7; a.push(x); } a.i = 0; }
             const x = a[a.i]; a.i = (a.i + 1) % a.length; x.currentTime = 0; x.play().catch(function () {}); } catch (e) {}
     }
+
+    function updateSndIcon() { $('sndImg').src = isMuted() ? 'sound-off2.svg' : 'sound-on2.svg'; }
+    $('sndBtn').onclick = function () { try { localStorage.setItem('qr_muted', isMuted() ? '0' : '1'); } catch (e) {} updateSndIcon(); if (!isMuted()) se('sound/pirorin.mp3'); };
+    updateSndIcon();
 
     // ---- 食材の抽選プール：ノーマル・中級・高級のくじで入手できる食材（ゲーム初期から）＋入手済みの食材 ----
     function buildPool() {
@@ -119,6 +123,8 @@
     $('backBtn').onclick = function () { location.href = 'game.html'; };
 
     // ---- 対戦 ----
+    const GAUGE_MAX = 5;
+    let gauge, ultDouble;
     let board, hp, maxHp, color, turn, nextP, busy, over, curryCount, defEff;
     let pressTimer = null, suppressTapUntil = 0, lastTouchAt = 0, previewOn = false, savedStatus = '';
     function showPreview(r, c) {
@@ -128,6 +134,7 @@
         clearPreview(true);
         previewOn = true; if (!savedStatus || !previewOn) savedStatus = $('status').textContent;
         savedStatus = savedStatus || 'あなたの番：光っているマスをタップ';
+        if (ultDouble[MY]) mv.damage *= 2;
         mv.curries.forEach(function (cu) { cu.cells.forEach(function (p) { $('c' + p[0] + '_' + p[1]).classList.add('glow'); }); });
         $('status').textContent = mv.curries.length ? (mv.curries.map(function (cu) { return cu.name + ' ×' + cu.bonus; }).join(' ／ ') + '（' + mv.damage + 'ダメージ）') : ('特殊カレーはできません（' + mv.damage + 'ダメージ）');
         return true;
@@ -142,7 +149,7 @@
     function drawNext(side) { const a = side === MY ? myPieces : pcPieces; nextP[side] = a[Math.floor(Math.random() * a.length)]; }
 
     function startGame() {
-        board = L.newBoard(); maxHp = { me: L.startHpFor(rerolls), pc: L.START_HP }; hp = { me: maxHp.me, pc: maxHp.pc }; defEff = { me: {}, pc: {} }; over = false; busy = false; curryCount = 0; surrendered = false;
+        board = L.newBoard(); maxHp = { me: L.startHpFor(rerolls), pc: L.START_HP }; hp = { me: maxHp.me, pc: maxHp.pc }; defEff = { me: {}, pc: {} }; gauge = { me: 0, pc: 0 }; ultDouble = { me: false, pc: false }; over = false; busy = false; curryCount = 0; surrendered = false;
         const iFirst = Math.random() < 0.5;
         color = { me: iFirst ? 'B' : 'W', pc: iFirst ? 'W' : 'B' };
         const piecesByColor = {}; piecesByColor[color.me] = myPieces; piecesByColor[color.pc] = pcPieces;
@@ -179,13 +186,20 @@
     }
     function renderAll() {
         for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) renderCell(r, c);
-        renderHp(); renderNext();
+        renderHp(); renderGauge(); renderNext();
     }
     function renderHp() {
         [[MY, 'my'], [PC, 'pc']].forEach(function (x) {
-            const v = Math.max(0, hp[x[0]]), pct = v / maxHp[x[0]] * 100, f = $(x[1] + 'HpFill');
-            f.style.width = pct + '%'; f.className = 'hpfill' + (pct <= 25 ? ' low' : pct <= 50 ? ' mid' : '');
-            $(x[1] + 'HpTxt').textContent = 'HP ' + v + ' / ' + maxHp[x[0]];
+            const v = Math.max(0, hp[x[0]]), t = $(x[1] + 'HpTxt');
+            t.textContent = v + '/' + maxHp[x[0]]; t.className = 'hptxt' + (v / maxHp[x[0]] <= 0.25 ? ' low' : '');
+        });
+    }
+    // 必殺技ゲージ（特殊カレーを1つ作るたびに+1、5でMAX）
+    function renderGauge() {
+        [[MY, 'my'], [PC, 'pc']].forEach(function (x) {
+            const g = $(x[1] + 'Gauge');
+            g.innerHTML = Array.from({ length: GAUGE_MAX }, function (_, i) { return '<i class="' + (i < gauge[x[0]] ? 'on' : '') + '"></i>'; }).join('');
+            g.className = 'gauge' + (gauge[x[0]] >= GAUGE_MAX ? ' max' : '');
         });
     }
     function renderNext() {
@@ -215,18 +229,61 @@
             toast((sideOfColor(turn) === MY ? 'あなた' : PC_PROFILE.name) + 'は置ける場所がないのでパス', 1500);
             turn = L.opp(turn); await sleep(1500); return nextTurn();
         }
+        const curSide = sideOfColor(turn);
+        if (gauge[curSide] >= GAUGE_MAX) await useUlt(curSide); // 必殺技ゲージがMAXなら、自分のターン開始時に必殺技
+        if (over) return;
         if (sideOfColor(turn) === MY) {
             $('status').textContent = 'あなたの番：光っているマスをタップ'; showValid(); busy = false;
         } else {
             busy = true; $('status').textContent = PC_PROFILE.name + 'が考え中…'; await sleep(900);
-            const piece = nextP[PC]; const mv = (PC_PROFILE.ai === 'random' ? L.chooseRandomMove : PC_PROFILE.ai === 'reversi' ? L.chooseReversiMove : L.chooseBestMove)(board, turn, piece, judge);
-            await playMove(mv, PC, piece);
+            let mv = (PC_PROFILE.ai === 'random' ? L.chooseRandomMove : PC_PROFILE.ai === 'reversi' ? L.chooseReversiMove : L.chooseBestMove)(board, turn, nextP[PC], judge);
+            if (ultDouble[PC]) { mv.damage *= 2; ultDouble[PC] = false; }
+            await playMove(mv, PC, nextP[PC]);
         }
+    }
+    // ---- 必殺技（ゲージMAX時）：食材チョイス／ダメージ2倍 ----
+    function askUltKind() {
+        return new Promise(function (resolve) {
+            $('ultBox').innerHTML = '<div class="ttl">必殺技</div><button class="btn" id="ultPiece">食材チョイス</button><button class="btn sub2" id="ultDouble">ダメージ2倍</button>';
+            $('ult').classList.add('show');
+            $('ultPiece').onclick = function () { resolve('piece'); };
+            $('ultDouble').onclick = function () { resolve('double'); };
+        });
+    }
+    function askUltPiece() {
+        return new Promise(function (resolve) {
+            $('ultBox').innerHTML = '<div class="ttl">置く食材を選ぼう</div><div class="pgrid">' + myPieces.map(function (n) { return '<div class="pitem" style="cursor:pointer">' + icoHtml(n) + n + '</div>'; }).join('') + '</div>';
+            $('ult').classList.add('show');
+            document.querySelectorAll('#ultBox .pitem').forEach(function (el, i) { el.onclick = function () { resolve(myPieces[i]); }; });
+        });
+    }
+    async function useUlt(side) {
+        busy = true; $('status').textContent = '';
+        let kind;
+        if (side === MY) kind = await askUltKind(); else kind = (PC_PROFILE.ai === 'best') ? 'piece' : 'double'; // マハラジャ＝食材チョイス／タカシ・レオン＝ダメージ2倍
+        if (kind === 'piece') {
+            let pick;
+            if (side === MY) pick = await askUltPiece();
+            else { // PCは、いま置けるマスで一番ダメージが大きくなる食材を選ぶ
+                let bestD = -1; pick = nextP[PC];
+                pcPieces.forEach(function (n) { const m = L.chooseBestMove(board, turn, n, judge); if (m && m.damage > bestD) { bestD = m.damage; pick = n; } });
+            }
+            nextP[side] = pick; renderNext();
+            if (side === PC) { toast(PC_PROFILE.name + 'の食材チョイス！', 1300); await sleep(1300); }
+        } else {
+            ultDouble[side] = true;
+            toast((side === MY ? 'あなた' : PC_PROFILE.name) + 'のダメージ2倍！', 1300);
+            if (side === PC) await sleep(1300); else await sleep(600);
+        }
+        $('ult').classList.remove('show');
+        se('sound/statusup.mp3');
+        gauge[side] = 0; renderGauge();
     }
     function onCellTap(r, c) {
         if (busy || over || sideOfColor(turn) !== MY) return;
         const mv = L.evaluateMove(board, r, c, turn, nextP[MY], judge);
         if (!mv) return;
+        if (ultDouble[MY]) { mv.damage *= 2; ultDouble[MY] = false; }
         clearPreview(true); previewOn = false; busy = true; clearValid(); $('status').textContent = ''; playMove(mv, MY, nextP[MY]);
     }
     async function playMove(mv, side, piece) {
@@ -251,6 +308,7 @@
                 cu.cells.forEach(function (p) { $('c' + p[0] + '_' + p[1]).classList.remove('glow'); });
             }
         }
+        if (mv.curries.length) { gauge[side] = Math.min(GAUGE_MAX, gauge[side] + mv.curries.length); renderGauge(); }
         // ダメージ（相手が前の手で得た防御効果：ミス／ガード／半減を、この攻撃に適用して使い切る）
         let dmg = mv.damage, note = '';
         const de = defEff[target]; defEff[target] = {};

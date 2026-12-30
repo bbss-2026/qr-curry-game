@@ -25,10 +25,19 @@ h1{font-size:20px;text-align:center;margin:8px 0 4px;color:#ffd27a;letter-spacin
 .panel .nm{font-size:13px;font-weight:bold;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .panel .badge{display:inline-block;font-size:10px;padding:1px 6px;border-radius:8px;margin-left:4px;vertical-align:middle}
 .badge.B{background:#8b5a2b;color:#fff}.badge.W{background:#fff8e7;color:#3b2314}
-.hpbar{height:12px;background:#2a170c;border-radius:6px;overflow:hidden;margin-top:3px}
-.hpfill{height:100%;background:linear-gradient(#7be07b,#2e9e3e);width:100%;transition:width .6s}
-.hpfill.mid{background:linear-gradient(#ffe27a,#d9a21b)}.hpfill.low{background:linear-gradient(#ff8a7a,#c0392b)}
-.hptxt{font-size:11px;margin-top:1px}
+.hptxt{font-size:24px;font-weight:bold;margin-top:2px;letter-spacing:1px;line-height:1.1}
+.hptxt.low{color:#ff8a7a}
+.gauge{display:flex;gap:4px;margin-top:5px}
+.gauge i{width:22px;height:10px;border-radius:5px;background:#2a170c;border:1px solid #8a6a4a;display:block}
+.gauge i.on{background:linear-gradient(#ffe27a,#e0a21b);border-color:#ffd27a}
+.gauge.max i{animation:gaugeA .8s infinite alternate;box-shadow:0 0 8px #ffd700}
+@keyframes gaugeA{from{filter:brightness(1)}to{filter:brightness(1.8)}}
+#sndBtn{position:fixed;top:6px;right:6px;width:40px;height:40px;z-index:200;background:rgba(0,0,0,.35);border:none;border-radius:50%;padding:5px}
+#sndBtn img{width:100%;height:100%;display:block}
+#ult{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(20,8,0,.85);z-index:110}
+#ult.show{display:flex}
+#ult .box{background:#5a3a22;border:3px solid #ffd27a;border-radius:14px;padding:16px;width:90%;max-width:400px;text-align:center}
+#ult .ttl{font-size:18px;font-weight:bold;color:#ffd27a;margin-bottom:8px}
 .nextbox{flex:none;text-align:center;font-size:9px;color:#d9c3a0;width:56px}
 .nextbox .pc{width:46px;height:46px;background:#fdf3e1;border-radius:8px;display:flex;align-items:center;justify-content:center;margin:0 auto 1px;color:#3b2314;border:2px solid transparent}
 .nextbox .pc img{width:38px;height:38px;object-fit:contain}
@@ -111,7 +120,7 @@ h1{font-size:20px;text-align:center;margin:8px 0 4px;color:#ffd27a;letter-spacin
     <div class="panel" id="pcPanel">
       <img class="icon" id="pcIcon" alt="">
       <div class="mid"><div class="nm"><span id="pcName"></span><span class="badge" id="pcBadge"></span></div>
-        <div class="hpbar"><div class="hpfill" id="pcHpFill"></div></div><div class="hptxt" id="pcHpTxt"></div></div>
+        <div class="hptxt" id="pcHpTxt"></div><div class="gauge" id="pcGauge"><i></i><i></i><i></i><i></i><i></i></div></div>
       <div class="nextbox" id="pcNext"><div class="pc" id="pcNextPc"></div>次の駒</div>
     </div>
     <div id="status"></div>
@@ -120,12 +129,14 @@ h1{font-size:20px;text-align:center;margin:8px 0 4px;color:#ffd27a;letter-spacin
     <div class="panel" id="myPanel">
       <img class="icon" id="myIcon" alt="">
       <div class="mid"><div class="nm"><span id="myName"></span><span class="badge" id="myBadge"></span></div>
-        <div class="hpbar"><div class="hpfill" id="myHpFill"></div></div><div class="hptxt" id="myHpTxt"></div></div>
+        <div class="hptxt" id="myHpTxt"></div><div class="gauge" id="myGauge"><i></i><i></i><i></i><i></i><i></i></div></div>
       <div class="nextbox" id="myNext"><div class="pc" id="myNextPc"></div>次の駒</div>
     </div>
     <button id="surBtn">🏳️ 降参する</button>
   </div>
 </div>
+<button id="sndBtn" aria-label="sound"><img id="sndImg" src="sound-on2.svg" alt=""></button>
+<div id="ult"><div class="box" id="ultBox"></div></div>
 <div id="fx"></div>
 <div id="result"><div class="box"><div class="big" id="resBig"></div><div id="resTxt" style="font-size:13px;line-height:1.7"></div>
   <button class="btn" id="againBtn">もう一度あそぶ</button><button class="btn sub2" id="backBtn">本編へもどる</button></div></div>
