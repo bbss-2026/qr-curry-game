@@ -7,7 +7,7 @@
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;background:#3b2314;color:#fdf3e1;font-family:"Hiragino Kaku Gothic ProN","Meiryo",sans-serif;-webkit-user-select:none;user-select:none}
-#app{max-width:480px;margin:0 auto;padding:6px 8px 12px;position:relative;min-height:100vh}
+#app{max-width:480px;margin:0 auto;padding:50px 8px 12px;position:relative;min-height:100vh}
 h1{font-size:20px;text-align:center;margin:8px 0 4px;color:#ffd27a;letter-spacing:2px}
 .sub{text-align:center;font-size:12px;color:#d9c3a0;margin-bottom:8px}
 .btn{display:block;width:100%;padding:12px;margin:8px 0;border:none;border-radius:10px;font-size:16px;font-weight:bold;color:#fff;background:#c0392b;cursor:pointer}
@@ -76,6 +76,13 @@ h1{font-size:20px;text-align:center;margin:8px 0 4px;color:#ffd27a;letter-spacin
 #result .big{font-size:30px;font-weight:bold;color:#ffd27a;margin-bottom:8px}
 #toast{position:fixed;left:50%;top:38%;transform:translateX(-50%);background:rgba(0,0,0,.8);color:#fff;padding:10px 18px;border-radius:20px;font-size:14px;z-index:130;display:none}
 .hidden{display:none!important}
+#effMsg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(20,8,0,.88);border:2px solid #ffd27a;color:#ffe9b0;font-size:19px;font-weight:bold;padding:10px 16px;border-radius:12px;z-index:60;pointer-events:none;display:none;text-align:center;white-space:nowrap;max-width:96%}
+#effMsg.show{display:block;animation:effA .25s}
+@keyframes effA{from{transform:translate(-50%,-40%) scale(.7);opacity:0}to{transform:translate(-50%,-50%) scale(1);opacity:1}}
+#ultPick{background:#5a3a22;border:2px solid #ffd27a;border-radius:10px;padding:8px;margin:6px 0;display:none}
+#ultPick.show{display:block}
+#ultPick .ttl{font-size:13px;font-weight:bold;color:#ffd27a;text-align:center;margin-bottom:6px}
+#ultPick .pgrid{gap:4px}
 #oppSelect{display:flex;gap:8px;justify-content:center}
 .opp{flex:1;text-align:center;font-size:12px;font-weight:bold;background:#3b2314;border:2px solid transparent;border-radius:10px;padding:6px 2px;cursor:pointer}
 .opp img{width:56px;height:56px;border-radius:50%;object-fit:cover;background:#fdf3e1;border:2px solid #d9c3a0;display:block;margin:0 auto 3px}
@@ -124,7 +131,8 @@ h1{font-size:20px;text-align:center;margin:8px 0 4px;color:#ffd27a;letter-spacin
       <div class="nextbox" id="pcNext"><div class="pc" id="pcNextPc"></div>次の駒</div>
     </div>
     <div id="status"></div>
-    <div id="boardWrap"><div id="board"></div></div>
+    <div id="boardWrap"><div id="board"></div><div id="effMsg"></div></div>
+    <div id="ultPick"></div>
     <div class="minirow" id="myPieces"></div>
     <div class="panel" id="myPanel">
       <img class="icon" id="myIcon" alt="">

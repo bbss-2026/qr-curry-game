@@ -15,6 +15,9 @@
     // halve=次の敵の攻撃を半減／miss=次の敵の攻撃が50%でミス／guard=次の敵の攻撃を50%で無効／heal=HP+50／plus=ダメージ+30／extra=敵の次のターンを飛ばしてもう一度
     const EFFECT_BY_KEY = { fluffyomelette: 'halve', tricaviar: 'halve', ratatouille: 'halve', potesara: 'halve', illusion: 'miss', kaitate: 'guard',
         seafood: 'heal', poison: 'plus', poisonapple: 'plus', sticky: 'extra', banana: 'extra' };
+    // 効果の理由表示用の名前
+    const LABEL_BY_KEY = { fluffyomelette: 'ふわとろオム', tricaviar: '世界三大珍味', ratatouille: 'ラタトゥイユ', potesara: 'ほくほくポテサラ', illusion: '幻惑',
+        kaitate: '貝の盾', seafood: '海鮮', poison: '毒', poisonapple: '毒りんご', sticky: 'ネバネバ', banana: 'バナナ' };
     const HEAL_AMOUNT = 50, PLUS_AMOUNT = 30, TRIGGER_RATE = 0.5;
     // 開始HP：引き直し1回目は無料、2回目から1回につき-500
     const startHpFor = (rerolls) => START_HP - 500 * Math.max(0, rerolls - 1);
@@ -123,10 +126,11 @@
         });
         let mult = 1; curries.forEach(function (cu) { mult *= cu.bonus; });
         mult = Math.round(mult * 10000) / 10000;
-        const fx = { halve: false, miss: false, guard: false, heal: 0, plus: 0, extra: false };
+        const fx = { halve: false, miss: false, guard: false, heal: 0, plus: 0, extra: false, src: {} };
         curries.forEach(function (cu) {
             const e = EFFECT_BY_KEY[cu.key];
             if (e === 'heal') fx.heal += HEAL_AMOUNT; else if (e === 'plus') fx.plus += PLUS_AMOUNT; else if (e) fx[e] = true;
+            if (e && !fx.src[e]) fx.src[e] = LABEL_BY_KEY[cu.key] || cu.name;
         });
         return { r, c, lines, flipped, curries, mult, fx, damage: Math.round(flipped * DMG_PER_CELL * mult) + fx.plus };
     }
@@ -171,6 +175,16 @@
         });
         return best.length ? best[Math.floor(rnd() * best.length)] : null;
     }
+    // げそまきタコ助：幻惑カレーができる手を最優先。なければリバーシの定石
+    function findIllusionMove(board, color, piece, judge) {
+        let best = null;
+        validMoves(board, color).forEach(function (m) {
+            const ev = evaluateMove(board, m[0], m[1], color, piece, judge);
+            if (ev.curries.some(c => c.key === 'illusion') && (!best || ev.damage > best.damage)) best = ev;
+        });
+        return best;
+    }
+    function chooseIllusionFirstMove(board, color, piece, judge, rnd) { return findIllusionMove(board, color, piece, judge) || chooseReversiMove(board, color, piece, judge, rnd); }
     // 食材10種の抽選（重複なし）
     function drawPieces(pool, rnd) {
         rnd = rnd || Math.random;
@@ -185,6 +199,6 @@
         return { hpB: b, hpW: w, dmgToB: nw * DMG_PER_CELL, dmgToW: nb * DMG_PER_CELL, winner: b > w ? 'B' : (w > b ? 'W' : null) };
     }
     const api = { SIZE, DMG_PER_CELL, START_HP, startHpFor, TRIGGER_RATE, CURRY_BONUS2, CURRY_BONUS3, bonusOf, PIECE_KINDS, DIRS, opp, newBoard, cloneBoard, setupBoard, getFlipLines, validMoves, countColor, isFull,
-        makeCurryJudge, evaluateMove, applyMove, chooseBestMove, chooseRandomMove, chooseReversiMove, reversiScore, drawPieces, finalResult };
+        makeCurryJudge, evaluateMove, applyMove, chooseBestMove, chooseRandomMove, chooseReversiMove, reversiScore, findIllusionMove, chooseIllusionFirstMove, drawPieces, finalResult };
     if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.RVLogic = api;
 })(typeof window !== 'undefined' ? window : this);

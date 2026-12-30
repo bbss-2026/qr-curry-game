@@ -13,8 +13,19 @@
     const OPPONENTS = [
         { id: 'maharaja', name: 'マハラジャ', icon: 'botimage/bot05.png', ai: 'best' },
         { id: 'takashi', name: 'タカシ', icon: 'botimage/bot01.png', ai: 'random' },
-        { id: 'leon', name: 'レオン', icon: 'botimage/bot02.png', ai: 'reversi' }
+        { id: 'leon', name: 'レオン', icon: 'botimage/bot02.png', ai: 'reversi' },
+        // げそまきタコ助：幻惑カレー最優先（それ以外はリバーシの定石）。必殺は食材チョイスで幻惑最優先。駒は幻惑系5種固定＋初級くじから5つ
+        { id: 'tako', name: 'げそまきタコ助', icon: 'botimage/bot21.png', ai: 'illusion', fixedPieces: ['イカ', 'タコ', 'マッシュルーム', 'アオリイカ', 'ポルチーニ'] }
     ];
+    const OPP_ULT = { best: 'piece', random: 'double', reversi: 'double', illusion: 'piece' }; // 敵ごとの必殺技（食材チョイス／ダメージ2倍）
+    const OPP_MOVE = { best: 'chooseBestMove', random: 'chooseRandomMove', reversi: 'chooseReversiMove', illusion: 'chooseIllusionFirstMove' };
+    function makePcPieces() {
+        const fixed = (PC_PROFILE.fixedPieces || []).filter(function (n) { return core.masterIngredients[n]; });
+        if (!fixed.length) return L.drawPieces(pool);
+        const M = core.masterIngredients;
+        const normal = Object.keys(M).filter(function (k) { return M[k].shop === 0 && core.isIngredientAvailable(k) && fixed.indexOf(k) === -1 && k !== '金箔'; }); // 初級くじの食材
+        return fixed.concat(L.drawPieces(normal).slice(0, L.PIECE_KINDS - fixed.length));
+    }
     let PC_PROFILE = OPPONENTS[0];
     function chooseOpp(i) {
         PC_PROFILE = OPPONENTS[i];
@@ -90,7 +101,7 @@
         rb.disabled = drawBusy || (drawn && (left <= 0 || selected.size === 0)); sb.disabled = drawBusy || !drawn;
     }
     function initSetup() {
-        pool = buildPool(); rerolls = 0; drawn = false; drawBusy = false; myPieces = []; selected = new Set(); pcPieces = L.drawPieces(pool);
+        pool = buildPool(); rerolls = 0; drawn = false; drawBusy = false; myPieces = []; selected = new Set(); pcPieces = [];
         $('setupInfo').innerHTML = '「駒を引く」で今回使う食材10種が決まります。引き直したいカードを選んで「選択カードを引き直す」を押すと、選んだカードだけが入れ替わります。引き直しは5回までです。2回目以降の引き直しは、開始HPが減ります。<br>図鑑に登録済みの特殊カレーができると、ダメージボーナスがつきます。'
             + (DEV_ALL ? '<br>【開発】全特殊カレー登録済み扱い' : '');
         $('setup').classList.remove('hidden'); $('game').classList.add('hidden'); $('result').classList.remove('show');
@@ -144,11 +155,17 @@
         document.querySelectorAll('.cell.glow').forEach(function (d) { d.classList.remove('glow'); });
         if (!keepStatus) $('status').textContent = 'あなたの番：光っているマスをタップ';
     }
+    // 特殊カレーの効果が出た理由を盤の上に表示
+    async function showEff(text, ms) {
+        const e = $('effMsg'); e.textContent = text; e.classList.add('show');
+        await sleep(ms || 1400); e.classList.remove('show');
+    }
     function toast(msg, ms) { const t = $('toast'); t.textContent = msg; t.style.display = 'block'; setTimeout(function () { t.style.display = 'none'; }, ms || 1300); }
     const sideOfColor = (c) => (color[MY] === c ? MY : PC);
     function drawNext(side) { const a = side === MY ? myPieces : pcPieces; nextP[side] = a[Math.floor(Math.random() * a.length)]; }
 
     function startGame() {
+        pcPieces = makePcPieces();
         board = L.newBoard(); maxHp = { me: L.startHpFor(rerolls), pc: L.START_HP }; hp = { me: maxHp.me, pc: maxHp.pc }; defEff = { me: {}, pc: {} }; gauge = { me: 0, pc: 0 }; ultDouble = { me: false, pc: false }; over = false; busy = false; curryCount = 0; surrendered = false;
         const iFirst = Math.random() < 0.5;
         color = { me: iFirst ? 'B' : 'W', pc: iFirst ? 'W' : 'B' };
@@ -236,7 +253,7 @@
             $('status').textContent = 'あなたの番：光っているマスをタップ'; showValid(); busy = false;
         } else {
             busy = true; $('status').textContent = PC_PROFILE.name + 'が考え中…'; await sleep(900);
-            let mv = (PC_PROFILE.ai === 'random' ? L.chooseRandomMove : PC_PROFILE.ai === 'reversi' ? L.chooseReversiMove : L.chooseBestMove)(board, turn, nextP[PC], judge);
+            let mv = L[OPP_MOVE[PC_PROFILE.ai]](board, turn, nextP[PC], judge);
             if (ultDouble[PC]) { mv.damage *= 2; ultDouble[PC] = false; }
             await playMove(mv, PC, nextP[PC]);
         }
@@ -244,29 +261,34 @@
     // ---- 必殺技（ゲージMAX時）：食材チョイス／ダメージ2倍 ----
     function askUltKind() {
         return new Promise(function (resolve) {
-            $('ultBox').innerHTML = '<div class="ttl">必殺技</div><button class="btn" id="ultPiece">食材チョイス</button><button class="btn sub2" id="ultDouble">ダメージ2倍</button>';
+            $('ultBox').innerHTML = '<div class="ttl">どの技を使用しますか？</div><button class="btn" id="ultPiece">食材チョイス</button><button class="btn" id="ultDouble">ダメージ2倍</button>';
             $('ult').classList.add('show');
             $('ultPiece').onclick = function () { resolve('piece'); };
             $('ultDouble').onclick = function () { resolve('double'); };
         });
     }
+    // 食材チョイス：盤を隠さないよう、盤の下に10種のアイコンを並べて選ばせる
     function askUltPiece() {
         return new Promise(function (resolve) {
-            $('ultBox').innerHTML = '<div class="ttl">置く食材を選ぼう</div><div class="pgrid">' + myPieces.map(function (n) { return '<div class="pitem" style="cursor:pointer">' + icoHtml(n) + n + '</div>'; }).join('') + '</div>';
-            $('ult').classList.add('show');
-            document.querySelectorAll('#ultBox .pitem').forEach(function (el, i) { el.onclick = function () { resolve(myPieces[i]); }; });
+            $('ult').classList.remove('show');
+            $('ultPick').innerHTML = '<div class="ttl">置く食材を選んでください</div><div class="pgrid">' + myPieces.map(function (n) { return '<div class="pitem" style="cursor:pointer">' + icoHtml(n) + n + '</div>'; }).join('') + '</div>';
+            $('ultPick').classList.add('show'); $('status').textContent = '盤を見て、置く食材を選んでください';
+            document.querySelectorAll('#ultPick .pitem').forEach(function (el, i) { el.onclick = function () { $('ultPick').classList.remove('show'); resolve(myPieces[i]); }; });
         });
     }
     async function useUlt(side) {
         busy = true; $('status').textContent = '';
         let kind;
-        if (side === MY) kind = await askUltKind(); else kind = (PC_PROFILE.ai === 'best') ? 'piece' : 'double'; // マハラジャ＝食材チョイス／タカシ・レオン＝ダメージ2倍
+        if (side === MY) kind = await askUltKind(); else kind = OPP_ULT[PC_PROFILE.ai] || 'double'; // マハラジャ＝食材チョイス／タカシ・レオン＝ダメージ2倍
         if (kind === 'piece') {
             let pick;
             if (side === MY) pick = await askUltPiece();
             else { // PCは、いま置けるマスで一番ダメージが大きくなる食材を選ぶ
                 let bestD = -1; pick = nextP[PC];
-                pcPieces.forEach(function (n) { const m = L.chooseBestMove(board, turn, n, judge); if (m && m.damage > bestD) { bestD = m.damage; pick = n; } });
+                if (PC_PROFILE.ai === 'illusion') { // 幻惑カレーができる食材を最優先
+                    pcPieces.forEach(function (n) { const m = L.findIllusionMove(board, turn, n, judge); if (m && m.damage > bestD) { bestD = m.damage; pick = n; } });
+                }
+                if (bestD < 0) pcPieces.forEach(function (n) { const m = L.chooseBestMove(board, turn, n, judge); if (m && m.damage > bestD) { bestD = m.damage; pick = n; } });
             }
             nextP[side] = pick; renderNext();
             if (side === PC) { toast(PC_PROFILE.name + 'の食材チョイス！', 1300); await sleep(1300); }
@@ -310,22 +332,26 @@
         }
         if (mv.curries.length) { gauge[side] = Math.min(GAUGE_MAX, gauge[side] + mv.curries.length); renderGauge(); }
         // ダメージ（相手が前の手で得た防御効果：ミス／ガード／半減を、この攻撃に適用して使い切る）
-        let dmg = mv.damage, note = '';
+        let dmg = mv.damage, note = '', why = '';
         const de = defEff[target]; defEff[target] = {};
-        if (de.miss && Math.random() < L.TRIGGER_RATE) { dmg = 0; note = 'MISS'; }
-        else if (de.guard && Math.random() < L.TRIGGER_RATE) { dmg = 0; note = 'GUARD'; }
-        else if (de.halve) { dmg = Math.round(dmg / 2); }
+        if (de.miss && Math.random() < L.TRIGGER_RATE) { dmg = 0; note = 'MISS'; why = de.miss + 'の効果で攻撃をミスさせた！'; }
+        else if (de.guard && Math.random() < L.TRIGGER_RATE) { dmg = 0; note = 'GUARD'; why = de.guard + 'でガード！'; }
+        else if (de.halve) { dmg = Math.round(dmg / 2); why = de.halve + 'の効果でダメージ半減！'; }
         hp[target] -= dmg; renderHp();
         if (note) { damagePop(target, note); se('sound/guard.mp3'); } else { damagePop(target, dmg); se('punch.mp3'); }
-        await sleep(700);
+        if (why) { await sleep(300); await showEff(why, 1500); } else await sleep(700);
         // 特殊カレー固有の効果（回復・次の敵の攻撃への備え）
         const fx = mv.fx;
-        if (fx.heal) { const before = hp[side]; hp[side] = Math.min(maxHp[side], hp[side] + fx.heal); renderHp(); damagePop(side, hp[side] - before, 'heal'); se('healing.mp3'); await sleep(700); }
-        if (fx.halve || fx.miss || fx.guard) { defEff[side] = { halve: !!(defEff[side].halve || fx.halve), miss: !!(defEff[side].miss || fx.miss), guard: !!(defEff[side].guard || fx.guard) }; }
+        if (fx.plus) { await showEff((fx.src.plus || '毒') + 'の効果でダメージ+' + fx.plus + '！', 1200); }
+        if (fx.heal) { const before = hp[side]; hp[side] = Math.min(maxHp[side], hp[side] + fx.heal); renderHp(); damagePop(side, hp[side] - before, 'heal'); se('healing.mp3'); await showEff((fx.src.heal || '海鮮') + 'の効果でHP+' + (hp[side] - before) + '回復！', 1300); }
+        const own = defEff[side];
+        if (fx.halve) { own.halve = fx.src.halve; await showEff(fx.src.halve + 'の効果で次の相手の攻撃を半減！', 1300); }
+        if (fx.miss) { own.miss = fx.src.miss; await showEff(fx.src.miss + 'の効果で次の相手の攻撃がミスしやすくなった！', 1300); }
+        if (fx.guard) { own.guard = fx.src.guard; await showEff(fx.src.guard + 'で次の相手の攻撃をガードしやすくなった！', 1300); }
         drawNext(side); renderNext();
         if (hp[target] <= 0) return endGame();
         if (L.isFull(board)) return endGame();
-        if (fx.extra) { toast('もう一度ターン！', 1200); await sleep(1000); nextTurn(); return; }
+        if (fx.extra) { await showEff((fx.src.extra || 'ネバネバ') + 'の効果で相手の番を飛ばして、もう一度ターン！', 1700); nextTurn(); return; }
         turn = L.opp(turn);
         if (L.isFull(board)) return endGame();
         nextTurn();
